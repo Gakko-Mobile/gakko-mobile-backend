@@ -6,7 +6,10 @@ import com.gakkomobile.subject.SubjectEntity;
 import com.gakkomobile.user.UserEntity;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
@@ -21,6 +24,9 @@ import java.util.UUID;
 @Table(name = "group_classes")
 @Getter
 @Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class GroupClassEntity {
     @Id
     @Column(name = "id", updatable = false, nullable = false)
@@ -44,6 +50,7 @@ public class GroupClassEntity {
             joinColumns = @JoinColumn(name = "class_id"),
             inverseJoinColumns = @JoinColumn(name = "lecturer_id")
     )
+    @Builder.Default
     private Set<UserEntity> lecturers = new HashSet<>();
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -60,11 +67,21 @@ public class GroupClassEntity {
     private boolean oneTime;
 
     @OneToMany(mappedBy = "groupClass", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
     private Set<ClassSlotEntity> slots = new HashSet<>();
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    public void addSlot(ClassSlotEntity slot) {
+        slot.setGroupClass(this);
+        slots.add(slot);
+    }
+
+    public void removeSlot(ClassSlotEntity slot) {
+        slots.remove(slot);
+    }
 
     @PrePersist
     protected void onCreate() {

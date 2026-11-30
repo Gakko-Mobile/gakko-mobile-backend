@@ -169,19 +169,8 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
     }
 
-    @ExceptionHandler(InvalidScheduleException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidSchedule(InvalidScheduleException ex) {
-        ErrorResponse error = new ErrorResponse(
-                HttpStatus.BAD_REQUEST.value(),
-                ex.getMessage(),
-                LocalDateTime.now(),
-                null
-        );
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
-    }
-
-    @ExceptionHandler(NotALecturerException.class)
-    public ResponseEntity<ErrorResponse> handleNotALecturer(NotALecturerException ex) {
+    @ExceptionHandler({InvalidScheduleException.class, NotALecturerException.class})
+    public ResponseEntity<ErrorResponse> handleInvalidScheduleOrNotALecturer(RuntimeException ex) {
         ErrorResponse error = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
                 ex.getMessage(),

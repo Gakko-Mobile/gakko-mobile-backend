@@ -235,7 +235,7 @@ class UserServiceTest {
         // when and then
         assertThatThrownBy(() -> userService.getLecturersByIds(ids))
                 .isInstanceOf(ResourceNotFoundException.class)
-                .hasMessage(ExceptionErrorConstants.LECTURER_NOT_FOUND);
+                .hasMessage(ExceptionErrorConstants.LECTURER_NOT_FOUND.formatted(unknownId));
     }
 
     @ParameterizedTest

@@ -50,7 +50,7 @@ class RoomServiceTest {
         // when and then
         assertThatThrownBy(() -> roomService.getById(id))
                 .isInstanceOf(ResourceNotFoundException.class)
-                .hasMessage(ExceptionErrorConstants.ROOM_NOT_FOUND);
+                .hasMessage(ExceptionErrorConstants.ROOM_NOT_FOUND.formatted(id));
     }
 
     @Test

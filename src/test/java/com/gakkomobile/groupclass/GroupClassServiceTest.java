@@ -379,7 +379,8 @@ class GroupClassServiceTest {
             // when and then
             assertThatThrownBy(() -> groupClassService.createSchedule(request))
                     .isInstanceOf(InvalidScheduleException.class)
-                    .hasMessage(ExceptionErrorConstants.SCHEDULE_END_DATE_BEFORE_START_DATE);
+                    .hasMessage(ExceptionErrorConstants.SCHEDULE_END_DATE_BEFORE_START_DATE
+                            .formatted(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1)));
 
             verifyNothingLoadedOrSaved();
         }
@@ -398,6 +399,8 @@ class GroupClassServiceTest {
             assertThatThrownBy(() -> groupClassService.createSchedule(request))
                     .isInstanceOf(InvalidScheduleException.class)
                     .hasMessage(ExceptionErrorConstants.SCHEDULE_DATE_RANGE_TOO_LONG.formatted(
+                            start,
+                            start.plusMonths(GroupClassService.MAX_SCHEDULE_RANGE_IN_MONTHS).plusDays(1),
                             GroupClassService.MAX_SCHEDULE_RANGE_IN_MONTHS));
 
             verifyNothingLoadedOrSaved();
@@ -415,7 +418,8 @@ class GroupClassServiceTest {
             // when and then
             assertThatThrownBy(() -> groupClassService.createSchedule(request))
                     .isInstanceOf(InvalidScheduleException.class)
-                    .hasMessage(ExceptionErrorConstants.SCHEDULE_SLOT_END_TIME_NOT_AFTER_START_TIME);
+                    .hasMessage(ExceptionErrorConstants.SCHEDULE_SLOT_END_TIME_NOT_AFTER_START_TIME
+                            .formatted(START, END));
 
             verifyNothingLoadedOrSaved();
         }
@@ -527,7 +531,7 @@ class GroupClassServiceTest {
             // when and then
             assertThatThrownBy(() -> groupClassService.createGroupClass(request))
                     .isInstanceOf(InvalidScheduleException.class)
-                    .hasMessage(ExceptionErrorConstants.ONE_TIME_CLASS_MULTIPLE_SLOTS);
+                    .hasMessage(ExceptionErrorConstants.ONE_TIME_CLASS_MULTIPLE_SLOTS.formatted(2));
 
             verifyNoInteractions(subjectService, roomService, academicGroupService, userService, groupClassRepository);
         }
@@ -543,7 +547,8 @@ class GroupClassServiceTest {
             // when and then
             assertThatThrownBy(() -> groupClassService.createGroupClass(request))
                     .isInstanceOf(InvalidScheduleException.class)
-                    .hasMessage(ExceptionErrorConstants.DUPLICATE_SLOT_DATES);
+                    .hasMessage(ExceptionErrorConstants.DUPLICATE_SLOT_DATES
+                            .formatted(List.of(LocalDate.of(2026, 12, 14))));
 
             verifyNoInteractions(groupClassRepository);
         }
@@ -560,7 +565,8 @@ class GroupClassServiceTest {
             // when and then
             assertThatThrownBy(() -> groupClassService.createGroupClass(request))
                     .isInstanceOf(InvalidScheduleException.class)
-                    .hasMessage(ExceptionErrorConstants.SCHEDULE_SLOT_END_TIME_NOT_AFTER_START_TIME);
+                    .hasMessage(ExceptionErrorConstants.SCHEDULE_SLOT_END_TIME_NOT_AFTER_START_TIME
+                            .formatted(START, START));
 
             verifyNoInteractions(groupClassRepository);
         }
@@ -587,14 +593,15 @@ class GroupClassServiceTest {
         void shouldPropagateUnknownSubject() {
             // given
             when(subjectService.getById(subjectId))
-                    .thenThrow(new ResourceNotFoundException(ExceptionErrorConstants.SUBJECT_NOT_FOUND));
+                    .thenThrow(new ResourceNotFoundException(
+                            ExceptionErrorConstants.SUBJECT_NOT_FOUND.formatted(subjectId)));
             CreateGroupClassRequestDTO request = createRequest(
                     true, List.of(new CreateClassSlotRequestDTO(LocalDate.of(2026, 12, 14), null)));
 
             // when and then
             assertThatThrownBy(() -> groupClassService.createGroupClass(request))
                     .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessage(ExceptionErrorConstants.SUBJECT_NOT_FOUND);
+                    .hasMessage(ExceptionErrorConstants.SUBJECT_NOT_FOUND.formatted(subjectId));
 
             verify(groupClassRepository, never()).save(any());
         }
@@ -659,7 +666,7 @@ class GroupClassServiceTest {
             // when and then
             assertThatThrownBy(() -> groupClassService.updateGroupClass(classId, updateRequest(START, END)))
                     .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessage(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND);
+                    .hasMessage(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND.formatted(classId));
 
             verifyNoInteractions(subjectService, roomService, academicGroupService, userService);
         }
@@ -674,7 +681,8 @@ class GroupClassServiceTest {
             // when and then
             assertThatThrownBy(() -> groupClassService.updateGroupClass(classId, updateRequest(END, START)))
                     .isInstanceOf(InvalidScheduleException.class)
-                    .hasMessage(ExceptionErrorConstants.SCHEDULE_SLOT_END_TIME_NOT_AFTER_START_TIME);
+                    .hasMessage(ExceptionErrorConstants.SCHEDULE_SLOT_END_TIME_NOT_AFTER_START_TIME
+                            .formatted(START, END));
 
             assertThat(existing.getStartTime()).isEqualTo(START);
             assertThat(existing.getEndTime()).isEqualTo(END);
@@ -727,7 +735,7 @@ class GroupClassServiceTest {
             // when and then
             assertThatThrownBy(() -> groupClassService.deleteGroupClass(classId))
                     .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessage(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND);
+                    .hasMessage(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND.formatted(classId));
 
             verify(groupClassRepository, never()).delete(any());
         }
@@ -794,7 +802,7 @@ class GroupClassServiceTest {
             assertThatThrownBy(() -> groupClassService.createClassSlot(
                     classId, new CreateClassSlotRequestDTO(LocalDate.of(2026, 12, 24), null)))
                     .isInstanceOf(ClassSlotConflictException.class)
-                    .hasMessage(ExceptionErrorConstants.ONE_TIME_CLASS_ALREADY_HAS_SLOT);
+                    .hasMessage(ExceptionErrorConstants.ONE_TIME_CLASS_ALREADY_HAS_SLOT.formatted(classId));
 
             verify(classSlotRepository, never()).save(any());
             assertThat(existing.getSlots()).hasSize(1);
@@ -813,7 +821,8 @@ class GroupClassServiceTest {
             assertThatThrownBy(() -> groupClassService.createClassSlot(
                     classId, new CreateClassSlotRequestDTO(LocalDate.of(2026, 12, 7), null)))
                     .isInstanceOf(ClassSlotConflictException.class)
-                    .hasMessage(ExceptionErrorConstants.CLASS_SLOT_ALREADY_EXISTS);
+                    .hasMessage(ExceptionErrorConstants.CLASS_SLOT_ALREADY_EXISTS
+                            .formatted(classId, LocalDate.of(2026, 12, 7)));
 
             verify(classSlotRepository, never()).save(any());
         }
@@ -828,7 +837,7 @@ class GroupClassServiceTest {
             assertThatThrownBy(() -> groupClassService.createClassSlot(
                     classId, new CreateClassSlotRequestDTO(LocalDate.of(2026, 12, 7), null)))
                     .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessage(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND);
+                    .hasMessage(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND.formatted(classId));
 
             verifyNoInteractions(classSlotRepository);
         }
@@ -912,7 +921,8 @@ class GroupClassServiceTest {
                     classId, LocalDate.of(2026, 12, 7),
                     new UpdateClassSlotRequestDTO(LocalDate.of(2026, 12, 14), "x")))
                     .isInstanceOf(ClassSlotConflictException.class)
-                    .hasMessage(ExceptionErrorConstants.CLASS_SLOT_ALREADY_EXISTS);
+                    .hasMessage(ExceptionErrorConstants.CLASS_SLOT_ALREADY_EXISTS
+                            .formatted(classId, LocalDate.of(2026, 12, 14)));
 
             assertThat(slotDates(existing)).containsExactly(LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14));
             assertThat(existing.getSlots()).allSatisfy(slot -> assertThat(slot.getMsTeamsCode()).isNull());
@@ -930,7 +940,8 @@ class GroupClassServiceTest {
                     classId, LocalDate.of(2027, 1, 1),
                     new UpdateClassSlotRequestDTO(LocalDate.of(2027, 1, 2), null)))
                     .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessage(ExceptionErrorConstants.CLASS_SLOT_NOT_FOUND);
+                    .hasMessage(ExceptionErrorConstants.CLASS_SLOT_NOT_FOUND
+                            .formatted(classId, LocalDate.of(2027, 1, 1)));
         }
 
         @Test
@@ -944,7 +955,7 @@ class GroupClassServiceTest {
                     classId, LocalDate.of(2026, 12, 7),
                     new UpdateClassSlotRequestDTO(LocalDate.of(2026, 12, 8), null)))
                     .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessage(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND);
+                    .hasMessage(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND.formatted(classId));
         }
     }
 
@@ -981,7 +992,8 @@ class GroupClassServiceTest {
             // when and then
             assertThatThrownBy(() -> groupClassService.deleteClassSlot(classId, LocalDate.of(2027, 1, 1)))
                     .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessage(ExceptionErrorConstants.CLASS_SLOT_NOT_FOUND);
+                    .hasMessage(ExceptionErrorConstants.CLASS_SLOT_NOT_FOUND
+                            .formatted(classId, LocalDate.of(2027, 1, 1)));
 
             assertThat(existing.getSlots()).hasSize(1);
         }
@@ -995,7 +1007,7 @@ class GroupClassServiceTest {
             // when and then
             assertThatThrownBy(() -> groupClassService.deleteClassSlot(classId, LocalDate.of(2026, 12, 7)))
                     .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessage(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND);
+                    .hasMessage(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND.formatted(classId));
         }
     }
 

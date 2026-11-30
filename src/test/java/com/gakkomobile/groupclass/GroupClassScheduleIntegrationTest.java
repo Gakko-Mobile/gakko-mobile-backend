@@ -198,7 +198,8 @@ class GroupClassScheduleIntegrationTest extends GroupClassIntegrationTest {
                 .exchange()
                 .expectStatus().isBadRequest()
                 .expectBody()
-                .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.SCHEDULE_END_DATE_BEFORE_START_DATE);
+                .jsonPath("$.message").isEqualTo(
+                        ExceptionErrorConstants.SCHEDULE_END_DATE_BEFORE_START_DATE.formatted("2026-10-05", "2026-10-21"));
 
         assertThat(count("group_classes")).isZero();
     }
@@ -221,7 +222,7 @@ class GroupClassScheduleIntegrationTest extends GroupClassIntegrationTest {
                 .expectStatus().isBadRequest()
                 .expectBody()
                 .jsonPath("$.message")
-                .isEqualTo(ExceptionErrorConstants.SCHEDULE_DATE_RANGE_TOO_LONG.formatted(5));
+                .isEqualTo(ExceptionErrorConstants.SCHEDULE_DATE_RANGE_TOO_LONG.formatted("2026-10-05", "2027-03-06", 5));
 
         assertThat(count("group_classes")).isZero();
     }
@@ -262,7 +263,7 @@ class GroupClassScheduleIntegrationTest extends GroupClassIntegrationTest {
                 .expectStatus().isBadRequest()
                 .expectBody()
                 .jsonPath("$.message")
-                .isEqualTo(ExceptionErrorConstants.SCHEDULE_SLOT_END_TIME_NOT_AFTER_START_TIME);
+                .isEqualTo(ExceptionErrorConstants.SCHEDULE_SLOT_END_TIME_NOT_AFTER_START_TIME.formatted("10:00", "10:00"));
 
         assertThat(count("group_classes")).isZero();
     }
@@ -297,7 +298,8 @@ class GroupClassScheduleIntegrationTest extends GroupClassIntegrationTest {
         loginAs(Role.EMPLOYEE);
 
         Map<String, Object> request = validRequest();
-        entry(request, 0).put("subjectId", UUID.randomUUID().toString());
+        UUID unknownSubjectId = UUID.randomUUID();
+        entry(request, 0).put("subjectId", unknownSubjectId.toString());
 
         // when and then
         authenticatedClient.post()
@@ -306,7 +308,8 @@ class GroupClassScheduleIntegrationTest extends GroupClassIntegrationTest {
                 .exchange()
                 .expectStatus().isNotFound()
                 .expectBody()
-                .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.SUBJECT_NOT_FOUND);
+                .jsonPath("$.message")
+                .isEqualTo(ExceptionErrorConstants.SUBJECT_NOT_FOUND.formatted(unknownSubjectId));
 
         assertThat(count("group_classes")).isZero();
     }
@@ -318,7 +321,8 @@ class GroupClassScheduleIntegrationTest extends GroupClassIntegrationTest {
         loginAs(Role.EMPLOYEE);
 
         Map<String, Object> request = validRequest();
-        entry(request, 0).put("roomId", UUID.randomUUID().toString());
+        UUID unknownRoomId = UUID.randomUUID();
+        entry(request, 0).put("roomId", unknownRoomId.toString());
 
         // when and then
         authenticatedClient.post()
@@ -327,7 +331,7 @@ class GroupClassScheduleIntegrationTest extends GroupClassIntegrationTest {
                 .exchange()
                 .expectStatus().isNotFound()
                 .expectBody()
-                .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.ROOM_NOT_FOUND);
+                .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.ROOM_NOT_FOUND.formatted(unknownRoomId));
     }
 
     @Test
@@ -356,7 +360,8 @@ class GroupClassScheduleIntegrationTest extends GroupClassIntegrationTest {
         loginAs(Role.EMPLOYEE);
 
         Map<String, Object> request = validRequest();
-        entry(request, 0).put("lecturerIds", List.of(UUID.randomUUID().toString()));
+        UUID unknownLecturerId = UUID.randomUUID();
+        entry(request, 0).put("lecturerIds", List.of(unknownLecturerId.toString()));
 
         // when and then
         authenticatedClient.post()
@@ -365,7 +370,8 @@ class GroupClassScheduleIntegrationTest extends GroupClassIntegrationTest {
                 .exchange()
                 .expectStatus().isNotFound()
                 .expectBody()
-                .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.LECTURER_NOT_FOUND);
+                .jsonPath("$.message")
+                .isEqualTo(ExceptionErrorConstants.LECTURER_NOT_FOUND.formatted(unknownLecturerId));
     }
 
     @Test

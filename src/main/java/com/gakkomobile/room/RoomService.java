@@ -18,7 +18,9 @@ public class RoomService {
 
     public RoomEntity getById(UUID id) {
         return roomRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(ExceptionErrorConstants.ROOM_NOT_FOUND));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ExceptionErrorConstants.ROOM_NOT_FOUND.formatted(id)
+                ));
     }
 
     @Transactional(readOnly = true)

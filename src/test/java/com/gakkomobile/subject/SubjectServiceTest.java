@@ -54,7 +54,7 @@ class SubjectServiceTest {
         // when and then
         assertThatThrownBy(() -> subjectService.getById(id))
                 .isInstanceOf(ResourceNotFoundException.class)
-                .hasMessage(ExceptionErrorConstants.SUBJECT_NOT_FOUND);
+                .hasMessage(ExceptionErrorConstants.SUBJECT_NOT_FOUND.formatted(id));
     }
 
     @Test

@@ -119,7 +119,7 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
                     .exchange()
                     .expectStatus().isBadRequest()
                     .expectBody()
-                    .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.ONE_TIME_CLASS_MULTIPLE_SLOTS);
+                    .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.ONE_TIME_CLASS_MULTIPLE_SLOTS.formatted(2));
 
             assertThat(count("group_classes")).isZero();
         }
@@ -137,7 +137,8 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
                     .exchange()
                     .expectStatus().isBadRequest()
                     .expectBody()
-                    .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.DUPLICATE_SLOT_DATES);
+                    .jsonPath("$.message")
+                    .isEqualTo(ExceptionErrorConstants.DUPLICATE_SLOT_DATES.formatted(List.of("2026-12-14")));
 
             assertThat(count("group_classes")).isZero();
         }
@@ -160,7 +161,8 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
                     .expectStatus().isBadRequest()
                     .expectBody()
                     .jsonPath("$.message")
-                    .isEqualTo(ExceptionErrorConstants.SCHEDULE_SLOT_END_TIME_NOT_AFTER_START_TIME);
+                    .isEqualTo(ExceptionErrorConstants.SCHEDULE_SLOT_END_TIME_NOT_AFTER_START_TIME
+                            .formatted("09:00", "10:00"));
         }
 
         @Test
@@ -298,15 +300,17 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
         void shouldReturnNotFound_whenClassDoesNotExist() {
             // given
             loginAs(Role.EMPLOYEE);
+            UUID unknownClassId = UUID.randomUUID();
 
             // when and then
             authenticatedClient.put()
-                    .uri(CLASSES_URI + "/" + UUID.randomUUID())
+                    .uri(CLASSES_URI + "/" + unknownClassId)
                     .bodyValue(updateRequest())
                     .exchange()
                     .expectStatus().isNotFound()
                     .expectBody()
-                    .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND);
+                    .jsonPath("$.message")
+                    .isEqualTo(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND.formatted(unknownClassId));
         }
 
         @Test
@@ -501,7 +505,8 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
                     .exchange()
                     .expectStatus().isEqualTo(409)
                     .expectBody()
-                    .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.ONE_TIME_CLASS_ALREADY_HAS_SLOT);
+                    .jsonPath("$.message")
+                    .isEqualTo(ExceptionErrorConstants.ONE_TIME_CLASS_ALREADY_HAS_SLOT.formatted(classId));
 
             assertThat(count("class_slots")).isEqualTo(1);
         }
@@ -520,7 +525,8 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
                     .exchange()
                     .expectStatus().isEqualTo(409)
                     .expectBody()
-                    .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.CLASS_SLOT_ALREADY_EXISTS);
+                    .jsonPath("$.message")
+                    .isEqualTo(ExceptionErrorConstants.CLASS_SLOT_ALREADY_EXISTS.formatted(classId, "2026-12-07"));
 
             assertThat(count("class_slots")).isEqualTo(1);
         }
@@ -634,7 +640,8 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
                     .exchange()
                     .expectStatus().isEqualTo(409)
                     .expectBody()
-                    .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.CLASS_SLOT_ALREADY_EXISTS);
+                    .jsonPath("$.message")
+                    .isEqualTo(ExceptionErrorConstants.CLASS_SLOT_ALREADY_EXISTS.formatted(classId, "2026-12-14"));
 
             assertThat(jdbcTemplate.queryForObject(
                     "SELECT COUNT(*) FROM class_slots WHERE class_date = DATE '2026-12-07'", Long.class))
@@ -655,7 +662,8 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
                     .exchange()
                     .expectStatus().isNotFound()
                     .expectBody()
-                    .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.CLASS_SLOT_NOT_FOUND);
+                    .jsonPath("$.message")
+                    .isEqualTo(ExceptionErrorConstants.CLASS_SLOT_NOT_FOUND.formatted(classId, "2027-01-01"));
         }
 
         @Test
@@ -663,15 +671,17 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
         void shouldReturnNotFound_whenClassDoesNotExist() {
             // given
             loginAs(Role.EMPLOYEE);
+            UUID unknownClassId = UUID.randomUUID();
 
             // when and then
             authenticatedClient.put()
-                    .uri(CLASSES_URI + "/" + UUID.randomUUID() + "/slots/2026-12-07")
+                    .uri(CLASSES_URI + "/" + unknownClassId + "/slots/2026-12-07")
                     .bodyValue(slot("2026-12-08", null))
                     .exchange()
                     .expectStatus().isNotFound()
                     .expectBody()
-                    .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND);
+                    .jsonPath("$.message")
+                    .isEqualTo(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND.formatted(unknownClassId));
         }
 
         @Test
@@ -763,7 +773,8 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
                     .exchange()
                     .expectStatus().isNotFound()
                     .expectBody()
-                    .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.CLASS_SLOT_NOT_FOUND);
+                    .jsonPath("$.message")
+                    .isEqualTo(ExceptionErrorConstants.CLASS_SLOT_NOT_FOUND.formatted(classId, "2027-01-01"));
 
             assertThat(count("class_slots")).isEqualTo(1);
         }

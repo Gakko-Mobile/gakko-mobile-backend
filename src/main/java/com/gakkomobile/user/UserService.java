@@ -14,11 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -34,20 +31,29 @@ public class UserService {
     }
 
     public Set<UserEntity> getLecturersByIds(Set<UUID> ids) {
-        Map<UUID, UserEntity> usersById = repository.findAllById(ids).stream()
-                .collect(Collectors.toMap(UserEntity::getId, Function.identity()));
+        Set<UserEntity> users = new HashSet<>(repository.findAllById(ids));
 
-        for (UUID id : ids) {
-            UserEntity user = usersById.get(id);
-            if (Objects.isNull(user)) {
-                throw new ResourceNotFoundException(ExceptionErrorConstants.LECTURER_NOT_FOUND);
-            }
-            if (user.getRole() != Role.LECTURER) {
-                throw new NotALecturerException(ExceptionErrorConstants.USER_IS_NOT_A_LECTURER.formatted(id));
-            }
-        }
+        Set<UUID> foundIds = users.stream()
+                .map(UserEntity::getId)
+                .collect(Collectors.toSet());
 
-        return new HashSet<>(usersById.values());
+        ids.stream()
+                .filter(id -> !foundIds.contains(id))
+                .findFirst()
+                .ifPresent(id -> {
+                    throw new ResourceNotFoundException(ExceptionErrorConstants.LECTURER_NOT_FOUND.formatted(id));
+                });
+
+        users.stream()
+                .filter(user -> user.getRole() != Role.LECTURER)
+                .findFirst()
+                .ifPresent(user -> {
+                    throw new NotALecturerException(
+                            ExceptionErrorConstants.USER_IS_NOT_A_LECTURER.formatted(user.getId())
+                    );
+                });
+
+        return users;
     }
 
     public List<UserIdentifiersResponseDTO> searchUserIdentifiers(

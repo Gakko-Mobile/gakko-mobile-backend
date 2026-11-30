@@ -2,7 +2,10 @@ package com.gakkomobile.groupclass;
 
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
@@ -15,6 +18,9 @@ import java.util.UUID;
 @Table(name = "class_slots")
 @Getter
 @Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class ClassSlotEntity {
     @Id
     @Column(name = "id", updatable = false, nullable = false)

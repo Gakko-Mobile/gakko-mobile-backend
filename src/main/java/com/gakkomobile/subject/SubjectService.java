@@ -20,7 +20,9 @@ public class SubjectService {
 
     public SubjectEntity getById(UUID id) {
         return subjectRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(ExceptionErrorConstants.SUBJECT_NOT_FOUND));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ExceptionErrorConstants.SUBJECT_NOT_FOUND.formatted(id)
+                ));
     }
 
     public List<SubjectIdentifiersResponseDTO> searchSubjectIdentifiers(

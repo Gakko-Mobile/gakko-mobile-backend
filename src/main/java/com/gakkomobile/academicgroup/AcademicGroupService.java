@@ -5,7 +5,6 @@ import com.gakkomobile.academicgroup.exception.AcademicGroupNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -32,12 +31,12 @@ public class AcademicGroupService {
     }
 
     public Set<AcademicGroupEntity> getAllByIds(Set<UUID> ids) {
-        List<AcademicGroupEntity> groups = academicGroupRepository.findAllById(ids);
+        Set<AcademicGroupEntity> groups = academicGroupRepository.findAllByIdIn(ids);
 
         if (groups.size() != ids.size()) {
             throw new AcademicGroupNotFoundException();
         }
 
-        return new HashSet<>(groups);
+        return groups;
     }
 }
