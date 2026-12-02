@@ -3,13 +3,19 @@ package com.gakkomobile.groupclass;
 import com.gakkomobile.academicgroup.AcademicGroupEntity;
 import com.gakkomobile.room.RoomEntity;
 import com.gakkomobile.subject.SubjectEntity;
+import com.gakkomobile.user.UserEntity;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -18,6 +24,9 @@ import java.util.UUID;
 @Table(name = "group_classes")
 @Getter
 @Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class GroupClassEntity {
     @Id
     @Column(name = "id", updatable = false, nullable = false)
@@ -35,22 +44,44 @@ public class GroupClassEntity {
     )
     private Set<AcademicGroupEntity> groups;
 
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "group_class_lecturers",
+            joinColumns = @JoinColumn(name = "class_id"),
+            inverseJoinColumns = @JoinColumn(name = "lecturer_id")
+    )
+    @Builder.Default
+    private Set<UserEntity> lecturers = new HashSet<>();
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "room_id", nullable = false)
     private RoomEntity room;
 
-    @Column(name = "start_timestamp", nullable = false)
-    private OffsetDateTime startTimestamp;
+    @Column(name = "start_time", nullable = false)
+    private LocalTime startTime;
 
-    @Column(name = "end_timestamp", nullable = false)
-    private OffsetDateTime endTimestamp;
+    @Column(name = "end_time", nullable = false)
+    private LocalTime endTime;
 
-    @Column(name = "ms_teams_code", length = 100)
-    private String msTeamsCode;
+    @Column(name = "is_one_time", nullable = false)
+    private boolean oneTime;
+
+    @OneToMany(mappedBy = "groupClass", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private Set<ClassSlotEntity> slots = new HashSet<>();
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    public void addSlot(ClassSlotEntity slot) {
+        slot.setGroupClass(this);
+        slots.add(slot);
+    }
+
+    public void removeSlot(ClassSlotEntity slot) {
+        slots.remove(slot);
+    }
 
     @PrePersist
     protected void onCreate() {

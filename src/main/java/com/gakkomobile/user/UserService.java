@@ -12,10 +12,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.UUID;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -25,6 +26,45 @@ public class UserService {
     private final UserRepository repository;
     private final UserMapper userMapper;
 
+    public void existsByEmail(String email) {
+        if (!repository.existsByEmail(email)) {
+            throw new UserNotFoundException();
+        }
+    }
+
+    public Set<UserEntity> getLecturersByIds(Set<UUID> ids) {
+        Set<UserEntity> users = new HashSet<>(repository.findAllById(ids));
+
+        Set<UUID> foundIds = users.stream()
+                .map(UserEntity::getId)
+                .collect(Collectors.toSet());
+
+        ids.stream()
+                .filter(id -> !foundIds.contains(id))
+                .findFirst()
+                .ifPresent(id -> {
+                    throw new ResourceNotFoundException(ExceptionErrorConstants.LECTURER_NOT_FOUND.formatted(id));
+                });
+
+        users.stream()
+                .filter(user -> user.getRole() != Role.LECTURER)
+                .findFirst()
+                .ifPresent(user -> {
+                    throw new \(
+                            ExceptionErrorConstants.USER_IS_NOT_A_LECTURER.formatted(user.getId())
+                    );
+                });
+
+        return users;
+    }
+
+    public List<UserIdentifiersResponseDTO> searchUserIdentifiers(
+            Role userRole,
+            String nameIndexSearch,
+            Role selectedRole,
+            int pageNum,
+            Integer limit
+    ) {
     public List<UserIdentifiersResponseDTO> searchUserIdentifiers(Role userRole, String nameIndexSearch,
             Role selectedRole, int pageNum, Integer limit) {
 
