@@ -260,6 +260,8 @@ class UserServiceTest {
         user.setId(UUID.randomUUID());
         user.setRole(role);
         return user;
+    }
+
     void updateAppLanguage_shouldPersistPolishAndEnglish() {
 
         UUID userId = UUID.randomUUID();
