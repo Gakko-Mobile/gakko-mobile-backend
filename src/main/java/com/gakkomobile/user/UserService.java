@@ -1,8 +1,8 @@
 package com.gakkomobile.user;
 
+import static com.gakkomobile.exception.ExceptionErrorConstants.USER_NOT_FOUND;
 import com.gakkomobile.exception.ExceptionErrorConstants;
 import com.gakkomobile.exception.ResourceNotFoundException;
-import com.gakkomobile.user.exception.NotALecturerException;
 import com.gakkomobile.user.dto.UserIdentifiersResponseDTO;
 import com.gakkomobile.user.exception.UserNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +16,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -48,7 +50,7 @@ public class UserService {
                 .filter(user -> user.getRole() != Role.LECTURER)
                 .findFirst()
                 .ifPresent(user -> {
-                    throw new NotALecturerException(
+                    throw new \(
                             ExceptionErrorConstants.USER_IS_NOT_A_LECTURER.formatted(user.getId())
                     );
                 });
@@ -63,6 +65,9 @@ public class UserService {
             int pageNum,
             Integer limit
     ) {
+    public List<UserIdentifiersResponseDTO> searchUserIdentifiers(Role userRole, String nameIndexSearch,
+            Role selectedRole, int pageNum, Integer limit) {
+
         Pageable pageable = PageRequest.of(pageNum, limit);
 
         List<UserEntity> users = switch (selectedRole) {
@@ -83,5 +88,25 @@ public class UserService {
         return users.stream()
                 .map(userMapper::toDto)
                 .toList();
+    }
+
+    public void updateAppLanguage(UUID userId, AppLanguage language) {
+
+        UserEntity user = repository.findById(userId)
+                .orElseThrow(UserNotFoundException::new);
+        user.setAppLanguage(language);
+        repository.save(user);
+    }
+
+    public Map<UUID, UserEntity> getUsersDictionaryByIds(Set<UUID> ids) {
+
+        return repository.findAllById(ids).stream()
+                .collect(Collectors.toMap(UserEntity::getId, Function.identity()));
+    }
+
+    public UserEntity requireUser(UUID userId) {
+
+        return repository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException(String.format(USER_NOT_FOUND, userId)));
     }
 }

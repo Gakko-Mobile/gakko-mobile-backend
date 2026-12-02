@@ -3,7 +3,7 @@ package com.gakkomobile.exception;
 public class ExceptionErrorConstants {
     public static String VALIDATION_FAILED = "Validation failed.";
     public static String BAD_CREDENTIALS = "Invalid email or password.";
-    public static String USER_NOT_FOUND = "User not found.";
+    public static String USER_NOT_FOUND = "User [%s] not found";
     public static String ACADEMIC_GROUP_NOT_FOUND = "Group not found.";
     public static String INVALID_REFRESH_TOKEN = "Invalid refresh token.";
     public static String REVOKED_REFRESH_TOKEN = "Refresh token has been revoked.";
@@ -29,4 +29,6 @@ public class ExceptionErrorConstants {
             "End time [%s] must be after start time [%s].";
     public static String SCHEDULE_DATE_RANGE_TOO_LONG =
             "Schedule date range from [%s] to [%s] must not exceed %d months.";
+    public static String USER_NOT_PARTICIPANT_THREAD = "User [%s] is not a participant of this thread [%s]";
+    public static String CHAT_THREAD_NOT_FOUND = "Chat thread [%s] not found";
 }

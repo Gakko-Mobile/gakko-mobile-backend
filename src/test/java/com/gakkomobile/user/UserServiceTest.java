@@ -20,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -259,5 +260,28 @@ class UserServiceTest {
         user.setId(UUID.randomUUID());
         user.setRole(role);
         return user;
+    void updateAppLanguage_shouldPersistPolishAndEnglish() {
+
+        UUID userId = UUID.randomUUID();
+        UserEntity user = new UserEntity();
+        user.setId(userId);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        userService.updateAppLanguage(userId, AppLanguage.EN);
+        assertThat(user.getAppLanguage()).isEqualTo(AppLanguage.EN);
+
+        userService.updateAppLanguage(userId, AppLanguage.PL);
+        assertThat(user.getAppLanguage()).isEqualTo(AppLanguage.PL);
+        verify(userRepository, org.mockito.Mockito.times(2)).save(user);
+    }
+
+    @Test
+    void updateAppLanguage_shouldRejectAMissingUser() {
+
+        UUID userId = UUID.randomUUID();
+        when(userRepository.findById(userId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.updateAppLanguage(userId, AppLanguage.EN))
+                .isInstanceOf(UserNotFoundException.class);
     }
 }
