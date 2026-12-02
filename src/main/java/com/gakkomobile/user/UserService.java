@@ -4,6 +4,7 @@ import static com.gakkomobile.exception.ExceptionErrorConstants.USER_NOT_FOUND;
 import com.gakkomobile.exception.ExceptionErrorConstants;
 import com.gakkomobile.exception.ResourceNotFoundException;
 import com.gakkomobile.user.dto.UserIdentifiersResponseDTO;
+import com.gakkomobile.user.exception.NotALecturerException;
 import com.gakkomobile.user.exception.UserNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -50,7 +51,7 @@ public class UserService {
                 .filter(user -> user.getRole() != Role.LECTURER)
                 .findFirst()
                 .ifPresent(user -> {
-                    throw new \(
+                    throw new NotALecturerException(
                             ExceptionErrorConstants.USER_IS_NOT_A_LECTURER.formatted(user.getId())
                     );
                 });
@@ -58,13 +59,6 @@ public class UserService {
         return users;
     }
 
-    public List<UserIdentifiersResponseDTO> searchUserIdentifiers(
-            Role userRole,
-            String nameIndexSearch,
-            Role selectedRole,
-            int pageNum,
-            Integer limit
-    ) {
     public List<UserIdentifiersResponseDTO> searchUserIdentifiers(Role userRole, String nameIndexSearch,
             Role selectedRole, int pageNum, Integer limit) {
 
