@@ -1,10 +1,10 @@
 package com.gakkomobile.subject;
 
-import com.gakkomobile.subject.dto.SubjectIdentifiersResponseDTO;
+import com.gakkomobile.subject.dto.SubjectResponseDTO;
 import org.mapstruct.Mapper;
 
 @Mapper(componentModel = "spring")
 public interface SubjectMapper {
 
-    SubjectIdentifiersResponseDTO toDto(SubjectEntity entity);
+    SubjectResponseDTO toDto(SubjectEntity entity);
 }

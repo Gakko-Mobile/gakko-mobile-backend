@@ -1,6 +1,6 @@
 package com.gakkomobile.user;
 
-import com.gakkomobile.user.dto.UserIdentifiersResponseDTO;
+import com.gakkomobile.user.dto.UserEntryResponseDTO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Named;
@@ -10,7 +10,7 @@ public interface UserMapper {
 
     @Mapping(source = "indexNumber", target = "index")
     @Mapping(source = ".", target = "fullName", qualifiedByName = "buildFullName")
-    UserIdentifiersResponseDTO toDto(UserEntity entity);
+    UserEntryResponseDTO toDto(UserEntity entity);
 
     @Named("buildFullName")
     default String buildFullName(UserEntity entity) {

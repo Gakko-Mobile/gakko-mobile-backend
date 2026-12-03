@@ -1,17 +1,24 @@
 package com.gakkomobile.studies;
 
+import com.gakkomobile.exception.ExceptionErrorConstants;
+import com.gakkomobile.exception.ResourceNotFoundException;
 import com.gakkomobile.studies.dto.StudiesResponseDTO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
-import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -29,8 +36,9 @@ class StudiesServiceTest {
     private StudiesService studiesService;
 
     @Test
-    void getAll_ShouldReturnMappedResponses_WhenStudiesExist() {
+    void getAll_ShouldReturnMappedPage_WhenStudiesExist() {
         // given
+        Pageable pageable = PageRequest.of(0, 20);
         StudiesEntity study1 = new StudiesEntity();
         study1.setId(UUID.randomUUID());
         study1.setName("Computer Science - Web Development");
@@ -42,40 +50,52 @@ class StudiesServiceTest {
         StudiesResponseDTO dto1 = new StudiesResponseDTO(study1.getId(), study1.getName());
         StudiesResponseDTO dto2 = new StudiesResponseDTO(study2.getId(), study2.getName());
 
-        when(studiesRepository.findAll()).thenReturn(List.of(study1, study2));
+        when(studiesRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(study1, study2)));
         when(studiesMapper.toDto(study1)).thenReturn(dto1);
         when(studiesMapper.toDto(study2)).thenReturn(dto2);
 
         // when
-        List<StudiesResponseDTO> result = studiesService.getAll();
+        Page<StudiesResponseDTO> result = studiesService.getAll(pageable);
 
         // then
-        assertThat(result).hasSize(2);
-
-        StudiesResponseDTO response1 = result.get(0);
-        assertThat(response1.id()).isEqualTo(study1.getId());
-        assertThat(response1.name()).isEqualTo(study1.getName());
-
-        StudiesResponseDTO response2 = result.get(1);
-        assertThat(response2.id()).isEqualTo(study2.getId());
-        assertThat(response2.name()).isEqualTo(study2.getName());
-
-        verify(studiesRepository).findAll();
-        verify(studiesMapper).toDto(study1);
-        verify(studiesMapper).toDto(study2);
+        assertThat(result.getContent()).containsExactly(dto1, dto2);
+        verify(studiesRepository).findAll(pageable);
     }
 
     @Test
-    void getAll_ShouldReturnEmptyList_WhenNoStudiesExist() {
+    void getAll_ShouldReturnEmptyPage_WhenNoStudiesExist() {
         // given
-        when(studiesRepository.findAll()).thenReturn(Collections.emptyList());
+        Pageable pageable = PageRequest.of(0, 20);
+        when(studiesRepository.findAll(pageable)).thenReturn(Page.empty(pageable));
 
         // when
-        List<StudiesResponseDTO> result = studiesService.getAll();
+        Page<StudiesResponseDTO> result = studiesService.getAll(pageable);
 
         // then
         assertThat(result).isEmpty();
-        verify(studiesRepository).findAll();
         verifyNoInteractions(studiesMapper);
+    }
+
+    @Test
+    void getById_ShouldReturnStudies_WhenItExists() {
+        // given
+        UUID id = UUID.randomUUID();
+        StudiesEntity studies = new StudiesEntity();
+        when(studiesRepository.findById(id)).thenReturn(Optional.of(studies));
+
+        // when and then
+        assertThat(studiesService.getById(id)).isSameAs(studies);
+    }
+
+    @Test
+    void getById_ShouldThrowResourceNotFound_WhenItDoesNotExist() {
+        // given
+        UUID id = UUID.randomUUID();
+        when(studiesRepository.findById(id)).thenReturn(Optional.empty());
+
+        // when and then
+        assertThatThrownBy(() -> studiesService.getById(id))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage(ExceptionErrorConstants.STUDIES_NOT_FOUND.formatted(id));
     }
 }

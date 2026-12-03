@@ -1,7 +1,7 @@
 package com.gakkomobile.room;
 
 import com.gakkomobile.building.BuildingEntity;
-import com.gakkomobile.room.dto.RoomIdentifiersResponseDTO;
+import com.gakkomobile.room.dto.RoomEntryResponseDTO;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 
@@ -26,6 +26,6 @@ class RoomMapperTest {
 
         // when and then
         assertThat(mapper.toDto(room))
-                .isEqualTo(new RoomIdentifiersResponseDTO(room.getId(), "Main Campus", "Aula A"));
+                .isEqualTo(new RoomEntryResponseDTO(room.getId(), "Main Campus", "Aula A"));
     }
 }

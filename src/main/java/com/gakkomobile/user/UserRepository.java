@@ -1,12 +1,13 @@
 package com.gakkomobile.user;
 
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
+import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,16 +23,22 @@ public interface UserRepository extends JpaRepository<UserEntity, UUID> {
 
     @Query("""
         SELECT u FROM UserEntity u
-        WHERE (LOWER(CONCAT(u.firstName, ' ', u.lastName)) LIKE LOWER(CONCAT('%', :name, '%'))
-           OR LOWER(CONCAT(u.lastName, ' ', u.firstName)) LIKE LOWER(CONCAT('%', :name, '%')))
-    """)
-    List<UserEntity> searchByFullName(@Param("name") String name, Pageable pageable);
-
-    @Query("""
-        SELECT u FROM UserEntity u
-        WHERE LOWER(CONCAT(u.firstName, ' ', u.lastName)) LIKE LOWER(CONCAT('%', :nameOrIndex, '%'))
-           OR LOWER(CONCAT(u.lastName, ' ', u.firstName)) LIKE LOWER(CONCAT('%', :nameOrIndex, '%'))
-           OR LOWER(u.indexNumber) LIKE LOWER(CONCAT('%', :nameOrIndex, '%'))
-    """)
-    List<UserEntity> searchByFullNameOrIndex(@Param("nameOrIndex") String nameOrIndex, Pageable pageable);
+        WHERE (:filterByRole = false OR u.role IN :roles)
+          AND (
+            :search IS NULL OR :search = ''
+            OR LOWER(CONCAT(u.firstName, ' ', u.lastName)) LIKE LOWER(CONCAT('%', :search, '%'))
+            OR LOWER(CONCAT(u.lastName, ' ', u.firstName)) LIKE LOWER(CONCAT('%', :search, '%'))
+            OR (
+              :includeIndex = true
+              AND LOWER(u.indexNumber) LIKE LOWER(CONCAT('%', :search, '%'))
+            )
+          )
+        """)
+    Page<UserEntity> search(
+            @Param("search") String search,
+            @Param("filterByRole") boolean filterByRole,
+            @Param("roles") Collection<Role> roles,
+            @Param("includeIndex") boolean includeIndex,
+            Pageable pageable
+    );
 }

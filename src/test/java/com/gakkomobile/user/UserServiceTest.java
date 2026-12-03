@@ -2,31 +2,42 @@ package com.gakkomobile.user;
 
 import com.gakkomobile.exception.ExceptionErrorConstants;
 import com.gakkomobile.exception.ResourceNotFoundException;
-import com.gakkomobile.user.dto.UserIdentifiersResponseDTO;
+import com.gakkomobile.user.dto.UserEntryResponseDTO;
 import com.gakkomobile.user.exception.NotALecturerException;
 import com.gakkomobile.user.exception.UserNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.Collections;
+import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
@@ -41,123 +52,97 @@ class UserServiceTest {
     private UserService userService;
 
     @Test
-    void searchUserIdentifiers_WhenSearchingStudents_ShouldCallSearchByFullNameOrIndex() {
+    void searchUsers_WhenSearchingStudents_ShouldIncludeIndexAndFilterByStudentRole() {
         // given
         String searchQuery = "danisa";
-        int pageNum = 0;
-        int limit = 10;
-        Pageable pageable = PageRequest.of(pageNum, limit);
+        Pageable pageable = PageRequest.of(0, 10);
 
         UserEntity student = new UserEntity();
+        student.setId(UUID.randomUUID());
         student.setEmail("danisa@gmail.com");
         student.setFirstName("Danisa");
         student.setLastName("Novikova");
         student.setIndexNumber("s12345");
 
-        UserIdentifiersResponseDTO expectedDto = new UserIdentifiersResponseDTO(
-                "danisa@gmail.com", "Novikova Danisa", "s12345"
+        UserEntryResponseDTO expectedDto = new UserEntryResponseDTO(
+                student.getId(), "danisa@gmail.com", "Novikova Danisa", "s12345"
         );
 
-        when(userRepository.searchByFullNameOrIndex(searchQuery, pageable))
-                .thenReturn(List.of(student));
+        when(userRepository.search(eq(searchQuery), eq(true), any(), eq(true), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(student)));
         when(userMapper.toDto(student)).thenReturn(expectedDto);
 
         // when
-        List<UserIdentifiersResponseDTO> result = userService.searchUserIdentifiers(
-                Role.STUDENT, searchQuery, Role.STUDENT, pageNum, limit
+        Page<UserEntryResponseDTO> result = userService.searchUsers(
+                Role.STUDENT, searchQuery, Role.STUDENT, pageable
         );
 
         // then
-        assertThat(result).hasSize(1);
-        UserIdentifiersResponseDTO response = result.get(0);
-        assertThat(response.email()).isEqualTo("danisa@gmail.com");
-        assertThat(response.fullName()).isEqualTo("Novikova Danisa");
-        assertThat(response.index()).isEqualTo("s12345");
-
-        verify(userRepository).searchByFullNameOrIndex(searchQuery, pageable);
+        assertThat(result.getContent()).containsExactly(expectedDto);
+        ArgumentCaptor<Collection<Role>> rolesCaptor = ArgumentCaptor.forClass(Collection.class);
+        verify(userRepository).search(eq(searchQuery), eq(true), rolesCaptor.capture(), eq(true), eq(pageable));
+        assertThat(rolesCaptor.getValue()).containsExactly(Role.STUDENT);
         verify(userMapper).toDto(student);
         verifyNoMoreInteractions(userRepository);
     }
 
     @Test
-    void searchUserIdentifiers_WhenSearchingLecturers_ShouldCallSearchByFullName() {
+    void searchUsers_WhenSearchingLecturers_ShouldNotIncludeIndex() {
         // given
         String searchQuery = "kowalski";
-        int pageNum = 0;
-        int limit = 10;
-        Pageable pageable = PageRequest.of(pageNum, limit);
+        Pageable pageable = PageRequest.of(0, 10);
 
         UserEntity lecturer = new UserEntity();
-        lecturer.setEmail("jan@pjatk.edu.pl");
-        lecturer.setFirstName("Jan");
-        lecturer.setLastName("Kowalski");
-        lecturer.setIndexNumber("emp123");
-
-        UserIdentifiersResponseDTO expectedDto = new UserIdentifiersResponseDTO(
-                "jan@pjatk.edu.pl", "Kowalski Jan", "emp123"
+        UserEntryResponseDTO expectedDto = new UserEntryResponseDTO(
+                UUID.randomUUID(), "jan@pjatk.edu.pl", "Kowalski Jan", "emp123"
         );
 
-        when(userRepository.searchByFullName(searchQuery, pageable))
-                .thenReturn(List.of(lecturer));
+        when(userRepository.search(eq(searchQuery), eq(true), any(), eq(false), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(lecturer)));
         when(userMapper.toDto(lecturer)).thenReturn(expectedDto);
 
         // when
-        List<UserIdentifiersResponseDTO> result = userService.searchUserIdentifiers(
-                Role.STUDENT, searchQuery, Role.LECTURER, pageNum, limit
+        Page<UserEntryResponseDTO> result = userService.searchUsers(
+                Role.STUDENT, searchQuery, Role.LECTURER, pageable
         );
 
         // then
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).fullName()).isEqualTo("Kowalski Jan");
-
-        verify(userRepository).searchByFullName(searchQuery, pageable);
-        verify(userMapper).toDto(lecturer);
+        assertThat(result.getContent()).containsExactly(expectedDto);
+        verify(userRepository).search(eq(searchQuery), eq(true), eq(List.of(Role.LECTURER)), eq(false), eq(pageable));
     }
 
     @Test
-    void searchUserIdentifiers_WhenSearchingOtherRolesAsAdmin_ShouldCallSearchByFullName() {
+    void searchUsers_WhenSearchingOtherRolesAsAdmin_ShouldAllowFilter() {
         // given
         String searchQuery = "admin";
-        int pageNum = 0;
-        int limit = 10;
-        Pageable pageable = PageRequest.of(pageNum, limit);
-
+        Pageable pageable = PageRequest.of(0, 10);
         UserEntity employee = new UserEntity();
-        employee.setEmail("emp@pjatk.edu.pl");
-        employee.setFirstName("Anna");
-        employee.setLastName("Nowak");
-
-        UserIdentifiersResponseDTO expectedDto = new UserIdentifiersResponseDTO(
-                "emp@pjatk.edu.pl", "Nowak Anna", null
+        UserEntryResponseDTO expectedDto = new UserEntryResponseDTO(
+                UUID.randomUUID(), "emp@pjatk.edu.pl", "Nowak Anna", null
         );
 
-        when(userRepository.searchByFullName(searchQuery, pageable))
-                .thenReturn(List.of(employee));
+        when(userRepository.search(eq(searchQuery), eq(true), any(), eq(false), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(employee)));
         when(userMapper.toDto(employee)).thenReturn(expectedDto);
 
         // when
-        List<UserIdentifiersResponseDTO> result = userService.searchUserIdentifiers(
-                Role.ADMIN, searchQuery, Role.EMPLOYEE, pageNum, limit
+        Page<UserEntryResponseDTO> result = userService.searchUsers(
+                Role.ADMIN, searchQuery, Role.EMPLOYEE, pageable
         );
 
         // then
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).email()).isEqualTo("emp@pjatk.edu.pl");
-
-        verify(userRepository).searchByFullName(searchQuery, pageable);
-        verify(userMapper).toDto(employee);
+        assertThat(result.getContent()).containsExactly(expectedDto);
+        verify(userRepository).search(eq(searchQuery), eq(true), eq(List.of(Role.EMPLOYEE)), eq(false), eq(pageable));
     }
 
     @Test
-    void searchUserIdentifiers_WhenSearchingOtherRolesAsNonAdmin_ShouldThrowForbidden() {
+    void searchUsers_WhenSearchingOtherRolesAsNonAdmin_ShouldThrowForbidden() {
         // given
-        String searchQuery = "admin";
-        int pageNum = 0;
-        int limit = 10;
+        Pageable pageable = PageRequest.of(0, 10);
 
         // when and then
-        assertThatThrownBy(() -> userService.searchUserIdentifiers(
-                Role.STUDENT, searchQuery, Role.EMPLOYEE, pageNum, limit
+        assertThatThrownBy(() -> userService.searchUsers(
+                Role.STUDENT, "admin", Role.EMPLOYEE, pageable
         ))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining(ExceptionErrorConstants.FORBIDDEN)
@@ -170,22 +155,49 @@ class UserServiceTest {
     }
 
     @Test
-    void searchUserIdentifiers_ShouldReturnEmptyList_WhenNoUsersFound() {
+    void searchUsers_WhenNoRoleAndNonAdmin_ShouldRestrictToStudentAndLecturer() {
         // given
-        String searchQuery = "unknown";
         Pageable pageable = PageRequest.of(0, 10);
-
-        when(userRepository.searchByFullNameOrIndex(searchQuery, pageable))
-                .thenReturn(Collections.emptyList());
+        when(userRepository.search(isNull(), eq(true), any(), eq(true), eq(pageable)))
+                .thenReturn(Page.empty(pageable));
 
         // when
-        List<UserIdentifiersResponseDTO> result = userService.searchUserIdentifiers(
-                Role.STUDENT, searchQuery, Role.STUDENT, 0, 10
+        userService.searchUsers(Role.EMPLOYEE, null, null, pageable);
+
+        // then
+        ArgumentCaptor<Collection<Role>> rolesCaptor = ArgumentCaptor.forClass(Collection.class);
+        verify(userRepository).search(isNull(), eq(true), rolesCaptor.capture(), eq(true), eq(pageable));
+        assertThat(rolesCaptor.getValue()).containsExactlyInAnyOrderElementsOf(EnumSet.of(Role.STUDENT, Role.LECTURER));
+    }
+
+    @Test
+    void searchUsers_WhenNoRoleAndAdmin_ShouldNotFilterByRole() {
+        // given
+        Pageable pageable = PageRequest.of(0, 10);
+        when(userRepository.search(isNull(), eq(false), any(), eq(true), eq(pageable)))
+                .thenReturn(Page.empty(pageable));
+
+        // when
+        userService.searchUsers(Role.ADMIN, null, null, pageable);
+
+        // then
+        verify(userRepository).search(isNull(), eq(false), any(), eq(true), eq(pageable));
+    }
+
+    @Test
+    void searchUsers_ShouldReturnEmptyPage_WhenNoUsersFound() {
+        // given
+        Pageable pageable = PageRequest.of(0, 10);
+        when(userRepository.search(eq("unknown"), eq(true), any(), eq(true), eq(pageable)))
+                .thenReturn(Page.empty(pageable));
+
+        // when
+        Page<UserEntryResponseDTO> result = userService.searchUsers(
+                Role.STUDENT, "unknown", Role.STUDENT, pageable
         );
 
         // then
         assertThat(result).isEmpty();
-        verify(userRepository).searchByFullNameOrIndex(searchQuery, pageable);
         verifyNoInteractions(userMapper);
     }
 
@@ -262,8 +274,8 @@ class UserServiceTest {
         return user;
     }
 
+    @Test
     void updateAppLanguage_shouldPersistPolishAndEnglish() {
-
         UUID userId = UUID.randomUUID();
         UserEntity user = new UserEntity();
         user.setId(userId);
@@ -279,7 +291,6 @@ class UserServiceTest {
 
     @Test
     void updateAppLanguage_shouldRejectAMissingUser() {
-
         UUID userId = UUID.randomUUID();
         when(userRepository.findById(userId)).thenReturn(Optional.empty());
 

@@ -2,33 +2,38 @@ package com.gakkomobile.groupclass;
 
 import com.gakkomobile.academicgroup.AcademicGroupEntity;
 import com.gakkomobile.academicgroup.AcademicGroupService;
-import com.gakkomobile.academicgroup.exception.AcademicGroupNotFoundException;
-import com.gakkomobile.exception.BadSearchParamsException;
+import com.gakkomobile.building.BuildingService;
 import com.gakkomobile.exception.ExceptionErrorConstants;
 import com.gakkomobile.exception.ResourceNotFoundException;
+import com.gakkomobile.groupclass.dto.ClassSlotDTO;
 import com.gakkomobile.groupclass.dto.CreateClassSlotRequestDTO;
 import com.gakkomobile.groupclass.dto.CreateGroupClassRequestDTO;
 import com.gakkomobile.groupclass.dto.CreateScheduleRequestDTO;
+import com.gakkomobile.groupclass.dto.GroupClassEntryResponseDTO;
 import com.gakkomobile.groupclass.dto.GroupClassResponseDTO;
-import com.gakkomobile.groupclass.dto.GroupClassWithSlotsResponseDTO;
-import com.gakkomobile.groupclass.dto.UpdateClassSlotRequestDTO;
 import com.gakkomobile.groupclass.dto.UpdateGroupClassRequestDTO;
 import com.gakkomobile.groupclass.dto.ScheduleGroupClassDTO;
 import com.gakkomobile.groupclass.exception.ClassSlotConflictException;
 import com.gakkomobile.groupclass.exception.InvalidScheduleException;
-import com.gakkomobile.groupclass.utils.ScheduleFilterOption;
 import com.gakkomobile.room.RoomEntity;
 import com.gakkomobile.room.RoomService;
+import com.gakkomobile.semester.SemesterService;
+import com.gakkomobile.studies.StudiesService;
 import com.gakkomobile.subject.SubjectEntity;
 import com.gakkomobile.subject.SubjectService;
 import com.gakkomobile.user.UserEntity;
 import com.gakkomobile.user.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -37,8 +42,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -51,49 +59,38 @@ public class GroupClassService {
     private final SubjectService subjectService;
     private final RoomService roomService;
     private final UserService userService;
+    private final BuildingService buildingService;
+    private final StudiesService studiesService;
+    private final SemesterService semesterService;
 
     static final int MAX_SCHEDULE_RANGE_IN_MONTHS = 5;
+    private static final Sort SEARCH_SORT = Sort.by("classDate", "groupClass.startTime", "id");
 
-    public List<GroupClassResponseDTO> getDailySchedule(
-            ScheduleFilterOption filterOption,
-            String userEmail,
-            UUID groupId,
-            LocalDate date
+    @Transactional(readOnly = true)
+    public Page<GroupClassEntryResponseDTO> searchGroupClasses(
+            GroupClassSearchCriteria criteria,
+            Pageable pageable
     ) {
-        List<ClassSlotEntity> slots = switch (filterOption) {
-            case INDIVIDUAL -> {
-                checkIfSearchParamNullAndThrow(
-                        userEmail,
-                        ExceptionErrorConstants.EMAIL_NOT_PROVIDED
-                );
+        validateSearchCriteria(criteria);
 
-                userService.existsByEmail(userEmail);
+        Pageable sortedPageable = PageRequest.of(
+                pageable.getPageNumber(),
+                pageable.getPageSize(),
+                SEARCH_SORT
+        );
 
-                yield classSlotRepository.findSlotsByUserEmailAndDate(userEmail, date);
-            }
-            case GROUP -> {
-                checkIfSearchParamNullAndThrow(
-                        groupId,
-                        ExceptionErrorConstants.ACADEMIC_GROUP_NAME_NOT_PROVIDED
-                );
+        return classSlotRepository
+                .findAll(ClassSlotSpecifications.matching(criteria), sortedPageable)
+                .map(groupClassMapper::toEntryDto);
+    }
 
-                if (!academicGroupService.existsById(groupId)) {
-                    throw new AcademicGroupNotFoundException();
-                }
-
-                yield classSlotRepository.findSlotsByGroupIdAndDate(groupId, date);
-            }
-            default -> throw new RuntimeException("Not served ScheduleFilterOption value");
-        };
-
-        return slots
-                .stream()
-                .map(groupClassMapper::toDto)
-                .toList();
+    @Transactional(readOnly = true)
+    public GroupClassResponseDTO getGroupClass(UUID id) {
+        return groupClassMapper.toDto(getGroupClassOrThrow(id));
     }
 
     @Transactional
-    public List<GroupClassWithSlotsResponseDTO> createSchedule(CreateScheduleRequestDTO request) {
+    public List<GroupClassResponseDTO> createSchedule(CreateScheduleRequestDTO request) {
         validateSchedule(request);
 
         Map<UUID, SubjectEntity> subjects = new HashMap<>();
@@ -133,16 +130,16 @@ public class GroupClassService {
 
         return groupClassRepository.saveAll(groupClasses)
                 .stream()
-                .map(groupClassMapper::toDtoWithSlots)
+                .map(groupClassMapper::toDto)
                 .sorted(Comparator
-                        .comparing(GroupClassWithSlotsResponseDTO::classDate,
+                        .comparing(GroupClassService::firstSlotDate,
                                 Comparator.nullsLast(Comparator.naturalOrder()))
-                        .thenComparing(GroupClassWithSlotsResponseDTO::startTime))
+                        .thenComparing(GroupClassResponseDTO::startTime))
                 .toList();
     }
 
     @Transactional
-    public GroupClassWithSlotsResponseDTO createGroupClass(CreateGroupClassRequestDTO request) {
+    public GroupClassResponseDTO createGroupClass(CreateGroupClassRequestDTO request) {
         validateGroupClass(request);
 
         SubjectEntity subject = subjectService.getById(request.subjectId());
@@ -168,23 +165,46 @@ public class GroupClassService {
             groupClass.addSlot(slot);
         }
 
-        return groupClassMapper.toDtoWithSlots(groupClassRepository.save(groupClass));
+        return groupClassMapper.toDto(groupClassRepository.save(groupClass));
     }
 
     @Transactional
-    public GroupClassWithSlotsResponseDTO updateGroupClass(UUID id, UpdateGroupClassRequestDTO request) {
+    public GroupClassResponseDTO updateGroupClass(UUID id, UpdateGroupClassRequestDTO request) {
+        if (Objects.nonNull(request.dateFrom()) && Objects.nonNull(request.slot())) {
+            throw new InvalidScheduleException(ExceptionErrorConstants.UPDATE_DATE_FROM_AND_SLOT_TOGETHER);
+        }
+
         GroupClassEntity groupClass = getGroupClassOrThrow(id);
 
-        validateTimeRange(request.startTime(), request.endTime());
+        LocalTime startTime = request.startTime();
+        LocalTime endTime = request.endTime();
 
-        groupClass.setSubject(subjectService.getById(request.subjectId()));
-        groupClass.setRoom(roomService.getById(request.roomId()));
-        groupClass.setGroups(new HashSet<>(academicGroupService.getAllByIds(request.groupIds())));
-        groupClass.setLecturers(new HashSet<>(userService.getLecturersByIds(request.lecturerIds())));
-        groupClass.setStartTime(request.startTime());
-        groupClass.setEndTime(request.endTime());
+        validateTimeRange(startTime, endTime);
 
-        return groupClassMapper.toDtoWithSlots(groupClass);
+        ClassData classDataForUpdate = new ClassData(
+                subjectService.getById(request.subjectId()),
+                roomService.getById(request.roomId()),
+                new HashSet<>(academicGroupService.getAllByIds(request.groupIds())),
+                new HashSet<>(userService.getLecturersByIds(request.lecturerIds())),
+                startTime,
+                endTime
+        );
+
+        LocalDate dateFrom = request.dateFrom();
+
+        if (Objects.nonNull(dateFrom)) {
+            return splitGroupClassFromDate(groupClass, classDataForUpdate, dateFrom);
+        }
+
+        ClassSlotDTO slot = request.slot();
+
+        if (Objects.nonNull(slot)) {
+            return updateSlotOfGroupClass(groupClass, classDataForUpdate, slot);
+        }
+
+        applyClassData(groupClass, classDataForUpdate);
+
+        return groupClassMapper.toDto(groupClass);
     }
 
     @Transactional
@@ -195,7 +215,7 @@ public class GroupClassService {
     }
 
     @Transactional
-    public GroupClassWithSlotsResponseDTO createClassSlot(
+    public GroupClassResponseDTO createClassSlot(
             UUID groupClassId,
             CreateClassSlotRequestDTO request
     ) {
@@ -221,39 +241,52 @@ public class GroupClassService {
         groupClass.addSlot(slot);
         classSlotRepository.save(slot);
 
-        return groupClassMapper.toDtoWithSlots(groupClass);
+        return groupClassMapper.toDto(groupClass);
     }
 
     @Transactional
-    public GroupClassWithSlotsResponseDTO updateClassSlot(
-            UUID groupClassId,
-            LocalDate currentDate,
-            UpdateClassSlotRequestDTO request
-    ) {
-        GroupClassEntity groupClass = getGroupClassOrThrow(groupClassId);
-        ClassSlotEntity slot = getSlotOrThrow(groupClass, currentDate);
+    public Optional<GroupClassResponseDTO> deleteClassSlot(UUID slotId) {
+        ClassSlotEntity slot = classSlotRepository.findById(slotId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ExceptionErrorConstants.SLOT_NOT_FOUND.formatted(slotId)
+                ));
+        GroupClassEntity groupClass = slot.getGroupClass();
 
-        boolean dateChanged = !request.classDate().equals(currentDate);
-        if (dateChanged && classSlotRepository.existsByGroupClassIdAndClassDate(groupClassId, request.classDate())) {
-            throw new ClassSlotConflictException(
-                    ExceptionErrorConstants.CLASS_SLOT_ALREADY_EXISTS.formatted(groupClassId, request.classDate())
+        return removeSlotsAndCleanUp(groupClass, List.of(slot));
+    }
+
+    @Transactional
+    public Optional<GroupClassResponseDTO> deleteClassSlotsFromDate(UUID groupClassId, LocalDate from) {
+        GroupClassEntity groupClass = getGroupClassOrThrow(groupClassId);
+
+        return removeSlotsAndCleanUp(groupClass, selectSlotsFromDate(groupClass, from));
+    }
+
+    private Optional<GroupClassResponseDTO> removeSlotsAndCleanUp(
+            GroupClassEntity groupClass,
+            List<ClassSlotEntity> slots
+    ) {
+        slots.forEach(groupClass::removeSlot);
+
+        if (groupClass.getSlots().isEmpty()) {
+            groupClassRepository.delete(groupClass);
+            return Optional.empty();
+        }
+
+        return Optional.of(groupClassMapper.toDto(groupClass));
+    }
+
+    private List<ClassSlotEntity> selectSlotsFromDate(GroupClassEntity groupClass, LocalDate from) {
+        List<ClassSlotEntity> slots = groupClass.getSlots().stream()
+                .filter(slot -> !slot.getClassDate().isBefore(from))
+                .toList();
+        if (slots.isEmpty()) {
+            throw new ResourceNotFoundException(
+                    ExceptionErrorConstants.NO_SLOTS_FROM_DATE.formatted(groupClass.getId(), from)
             );
         }
 
-        slot.setClassDate(request.classDate());
-        slot.setMsTeamsCode(request.msTeamsCode());
-
-        return groupClassMapper.toDtoWithSlots(groupClass);
-    }
-
-    @Transactional
-    public GroupClassWithSlotsResponseDTO deleteClassSlot(UUID groupClassId, LocalDate classDate) {
-        GroupClassEntity groupClass = getGroupClassOrThrow(groupClassId);
-        ClassSlotEntity slot = getSlotOrThrow(groupClass, classDate);
-
-        groupClass.removeSlot(slot);
-
-        return groupClassMapper.toDtoWithSlots(groupClass);
+        return slots;
     }
 
     private GroupClassEntity getGroupClassOrThrow(UUID groupClassId) {
@@ -263,13 +296,139 @@ public class GroupClassService {
                 ));
     }
 
-    private ClassSlotEntity getSlotOrThrow(GroupClassEntity groupClass, LocalDate classDate) {
+    private GroupClassResponseDTO splitGroupClassFromDate(
+            GroupClassEntity groupClass,
+            ClassData classDataForUpdate,
+            LocalDate dateFrom
+    ) {
+        List<ClassSlotEntity> slotsToMove = selectSlotsFromDate(groupClass, dateFrom);
+
+        GroupClassEntity newGroupClass = buildGroupClass(classDataForUpdate, false);
+        slotsToMove.forEach(slot -> newGroupClass.addSlot(copySlot(slot.getClassDate(), slot.getMsTeamsCode())));
+        slotsToMove.forEach(groupClass::removeSlot);
+
+        return saveNewGroupClassAndCleanUp(groupClass, newGroupClass);
+    }
+
+    private GroupClassResponseDTO updateSlotOfGroupClass(
+            GroupClassEntity groupClass,
+            ClassData classDataForUpdate,
+            ClassSlotDTO slotRequest
+    ) {
+        ClassSlotEntity slot = getSlotByIdOrThrow(groupClass, slotRequest.id());
+        LocalDate newDate = parseSlotDate(slotRequest.date());
+
+        boolean sameData = hasSameData(groupClass, classDataForUpdate);
+
+        if (groupClass.isOneTime() || sameData) {
+            if (!sameData) {
+                applyClassData(groupClass, classDataForUpdate);
+            }
+
+            boolean dateChanged = !newDate.equals(slot.getClassDate());
+            if (dateChanged && classSlotRepository.existsByGroupClassIdAndClassDate(groupClass.getId(), newDate)) {
+                throw new ClassSlotConflictException(
+                        ExceptionErrorConstants.CLASS_SLOT_ALREADY_EXISTS.formatted(groupClass.getId(), newDate)
+                );
+            }
+            slot.setClassDate(newDate);
+            slot.setMsTeamsCode(slotRequest.msTeamsCode());
+
+            return groupClassMapper.toDto(groupClass);
+        }
+
+        GroupClassEntity newGroupClass = buildGroupClass(classDataForUpdate, true);
+        newGroupClass.addSlot(copySlot(newDate, slotRequest.msTeamsCode()));
+        groupClass.removeSlot(slot);
+
+        return saveNewGroupClassAndCleanUp(groupClass, newGroupClass);
+    }
+
+    private GroupClassResponseDTO saveNewGroupClassAndCleanUp(
+            GroupClassEntity oldGroupClass,
+            GroupClassEntity newGroupClass
+    ) {
+        GroupClassEntity saved = groupClassRepository.save(newGroupClass);
+
+        if (oldGroupClass.getSlots().isEmpty()) {
+            groupClassRepository.delete(oldGroupClass);
+        }
+
+        return groupClassMapper.toDto(saved);
+    }
+
+    private GroupClassEntity buildGroupClass(ClassData classData, boolean oneTime) {
+        return GroupClassEntity.builder()
+                .subject(classData.subject())
+                .room(classData.room())
+                .groups(new HashSet<>(classData.groups()))
+                .lecturers(new HashSet<>(classData.lecturers()))
+                .startTime(classData.startTime())
+                .endTime(classData.endTime())
+                .oneTime(oneTime)
+                .build();
+    }
+
+    private void applyClassData(GroupClassEntity groupClass, ClassData dataToApply) {
+        groupClass.setSubject(dataToApply.subject());
+        groupClass.setRoom(dataToApply.room());
+        groupClass.setGroups(new HashSet<>(dataToApply.groups()));
+        groupClass.setLecturers(new HashSet<>(dataToApply.lecturers()));
+        groupClass.setStartTime(dataToApply.startTime());
+        groupClass.setEndTime(dataToApply.endTime());
+    }
+
+    private boolean hasSameData(GroupClassEntity groupClass, ClassData classDataForUpdate) {
+        return Objects.equals(groupClass.getSubject().getId(), classDataForUpdate.subject().getId())
+                && Objects.equals(groupClass.getRoom().getId(), classDataForUpdate.room().getId())
+                && Objects.equals(idsOf(groupClass.getGroups(), AcademicGroupEntity::getId),
+                        idsOf(classDataForUpdate.groups(), AcademicGroupEntity::getId))
+                && Objects.equals(idsOf(groupClass.getLecturers(), UserEntity::getId),
+                        idsOf(classDataForUpdate.lecturers(), UserEntity::getId))
+                && Objects.equals(groupClass.getStartTime(), classDataForUpdate.startTime())
+                && Objects.equals(groupClass.getEndTime(), classDataForUpdate.endTime());
+    }
+
+    private <T> Set<UUID> idsOf(Set<T> entities, Function<T, UUID> idGetter) {
+        return entities.stream().map(idGetter).collect(Collectors.toSet());
+    }
+
+    private ClassSlotEntity copySlot(LocalDate classDate, String msTeamsCode) {
+        return ClassSlotEntity.builder()
+                .classDate(classDate)
+                .msTeamsCode(msTeamsCode)
+                .build();
+    }
+
+    private ClassSlotEntity getSlotByIdOrThrow(GroupClassEntity groupClass, UUID slotId) {
         return groupClass.getSlots().stream()
-                .filter(existingSlot -> existingSlot.getClassDate().equals(classDate))
+                .filter(existingSlot -> Objects.equals(existingSlot.getId(), slotId))
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        ExceptionErrorConstants.CLASS_SLOT_NOT_FOUND.formatted(groupClass.getId(), classDate)
+                        ExceptionErrorConstants.CLASS_SLOT_ID_NOT_FOUND.formatted(groupClass.getId(), slotId)
                 ));
+    }
+
+    private static String firstSlotDate(GroupClassResponseDTO groupClass) {
+        return groupClass.slots().stream().map(ClassSlotDTO::date).min(Comparator.naturalOrder()).orElse(null);
+    }
+
+    private LocalDate parseSlotDate(String date) {
+        try {
+            return LocalDate.parse(date);
+        } catch (DateTimeParseException e) {
+            throw new InvalidScheduleException(ExceptionErrorConstants.INVALID_SLOT_DATE.formatted(date));
+        }
+    }
+
+    private record ClassData(
+            SubjectEntity subject,
+            RoomEntity room,
+            Set<AcademicGroupEntity> groups,
+            Set<UserEntity> lecturers,
+            LocalTime startTime,
+            LocalTime endTime
+    ) {
     }
 
     private GroupClassEntity buildRecurringGroupClass(
@@ -356,9 +515,30 @@ public class GroupClassService {
                 .forEach(groupClass -> validateTimeRange(groupClass.startTime(), groupClass.endTime()));
     }
 
-    private void checkIfSearchParamNullAndThrow(Object param, String exceptionMessage) {
-        if (Objects.isNull(param)) {
-            throw new BadSearchParamsException(exceptionMessage);
+    private void validateSearchCriteria(GroupClassSearchCriteria criteria) {
+        if (Objects.nonNull(criteria.startDate())
+                && Objects.nonNull(criteria.endDate())
+                && criteria.endDate().isBefore(criteria.startDate())) {
+            throw new InvalidScheduleException(
+                    ExceptionErrorConstants.SCHEDULE_SEARCH_END_DATE_BEFORE_START_DATE
+                            .formatted(criteria.endDate(), criteria.startDate())
+            );
+        }
+
+        if (Objects.nonNull(criteria.buildingId())) {
+            buildingService.getById(criteria.buildingId());
+        }
+        if (Objects.nonNull(criteria.studyId())) {
+            studiesService.getById(criteria.studyId());
+        }
+        if (Objects.nonNull(criteria.semesterId())) {
+            semesterService.getById(criteria.semesterId());
+        }
+        if (Objects.nonNull(criteria.groupIds()) && !criteria.groupIds().isEmpty()) {
+            academicGroupService.getAllByIds(criteria.groupIds());
+        }
+        if (Objects.nonNull(criteria.userEmail())) {
+            userService.existsByEmail(criteria.userEmail());
         }
     }
 }
