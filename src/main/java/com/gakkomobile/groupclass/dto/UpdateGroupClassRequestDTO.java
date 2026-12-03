@@ -1,8 +1,10 @@
 package com.gakkomobile.groupclass.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Set;
 import java.util.UUID;
@@ -13,6 +15,8 @@ public record UpdateGroupClassRequestDTO(
         @NotEmpty Set<@NotNull UUID> groupIds,
         @NotEmpty Set<@NotNull UUID> lecturerIds,
         @NotNull LocalTime startTime,
-        @NotNull LocalTime endTime
+        @NotNull LocalTime endTime,
+        LocalDate dateFrom,
+        @Valid ClassSlotDTO slot
 ) {
 }

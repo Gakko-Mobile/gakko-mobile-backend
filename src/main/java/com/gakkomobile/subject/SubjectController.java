@@ -1,14 +1,15 @@
 package com.gakkomobile.subject;
 
-import com.gakkomobile.subject.dto.SubjectIdentifiersResponseDTO;
+import com.gakkomobile.subject.dto.SubjectResponseDTO;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("api/v1/subjects")
@@ -16,18 +17,11 @@ import java.util.List;
 public class SubjectController {
     private final SubjectService subjectService;
 
-    @GetMapping("/identifiers")
-    public ResponseEntity<List<SubjectIdentifiersResponseDTO>> searchSubjectIdentifiers(
-            @RequestParam(name = "name-or-code-search") String nameOrCodeSearch,
-            @RequestParam(name = "page", defaultValue = "0") Integer pageNum,
-            @RequestParam(name = "limit", defaultValue = "5") Integer limit
+    @GetMapping
+    public ResponseEntity<Page<SubjectResponseDTO>> searchSubjects(
+            @RequestParam(name = "name-or-code-search", required = false) String nameOrCodeSearch,
+            @PageableDefault(size = 20, sort = "name") Pageable pageable
     ) {
-        List<SubjectIdentifiersResponseDTO> responseBody = subjectService.searchSubjectIdentifiers(
-                nameOrCodeSearch,
-                pageNum,
-                limit
-        );
-
-        return ResponseEntity.ok(responseBody);
+        return ResponseEntity.ok(subjectService.searchSubjects(nameOrCodeSearch, pageable));
     }
 }

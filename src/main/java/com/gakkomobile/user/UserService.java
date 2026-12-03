@@ -3,33 +3,39 @@ package com.gakkomobile.user;
 import static com.gakkomobile.exception.ExceptionErrorConstants.USER_NOT_FOUND;
 import com.gakkomobile.exception.ExceptionErrorConstants;
 import com.gakkomobile.exception.ResourceNotFoundException;
-import com.gakkomobile.user.dto.UserIdentifiersResponseDTO;
+import com.gakkomobile.user.dto.UserEntryResponseDTO;
 import com.gakkomobile.user.exception.NotALecturerException;
 import com.gakkomobile.user.exception.UserNotFoundException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class UserService {
+    private static final Set<Role> PUBLIC_ROLES = EnumSet.of(Role.STUDENT, Role.LECTURER);
+
     private final UserRepository repository;
     private final UserMapper userMapper;
 
     public void existsByEmail(String email) {
         if (!repository.existsByEmail(email)) {
-            throw new UserNotFoundException();
+            throw new UserNotFoundException(email);
         }
     }
 
@@ -59,29 +65,43 @@ public class UserService {
         return users;
     }
 
-    public List<UserIdentifiersResponseDTO> searchUserIdentifiers(Role userRole, String nameIndexSearch,
-            Role selectedRole, int pageNum, Integer limit) {
+    @Transactional(readOnly = true)
+    public Page<UserEntryResponseDTO> searchUsers(
+            Role callerRole,
+            String nameIndexSearch,
+            Role selectedRole,
+            Pageable pageable
+    ) {
+        Collection<Role> roles = resolveVisibleRoles(callerRole, selectedRole);
+        boolean filterByRole = Objects.nonNull(roles);
+        boolean includeIndex = !filterByRole || roles.contains(Role.STUDENT);
 
-        Pageable pageable = PageRequest.of(pageNum, limit);
+        return repository.search(
+                        nameIndexSearch,
+                        filterByRole,
+                        filterByRole ? roles : List.of(Role.STUDENT),
+                        includeIndex,
+                        pageable
+                )
+                .map(userMapper::toDto);
+    }
 
-        List<UserEntity> users = switch (selectedRole) {
-            case STUDENT -> repository.searchByFullNameOrIndex(nameIndexSearch, pageable);
-            case LECTURER -> repository.searchByFullName(nameIndexSearch, pageable);
-            default -> {
-                if (!userRole.equals(Role.ADMIN)) {
-                    throw new ResponseStatusException(
-                            HttpStatus.FORBIDDEN,
-                            ExceptionErrorConstants.FORBIDDEN
-                    );
-                }
-
-                yield repository.searchByFullName(nameIndexSearch, pageable);
+    private Collection<Role> resolveVisibleRoles(Role callerRole, Role selectedRole) {
+        if (Objects.nonNull(selectedRole)) {
+            if (!PUBLIC_ROLES.contains(selectedRole) && callerRole != Role.ADMIN) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        ExceptionErrorConstants.FORBIDDEN
+                );
             }
-        };
+            return List.of(selectedRole);
+        }
 
-        return users.stream()
-                .map(userMapper::toDto)
-                .toList();
+        if (callerRole == Role.ADMIN) {
+            return null;
+        }
+
+        return PUBLIC_ROLES;
     }
 
     public void updateAppLanguage(UUID userId, AppLanguage language) {

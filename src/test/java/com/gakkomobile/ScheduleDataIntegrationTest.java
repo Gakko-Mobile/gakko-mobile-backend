@@ -72,11 +72,30 @@ public abstract class ScheduleDataIntegrationTest extends BaseIntegrationTest {
         return id;
     }
 
+    protected UUID insertSemester(String name) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO semesters (id, name) VALUES (?, ?)", id, name);
+        return id;
+    }
+
+    /**
+     * Inserts a group of the "2026/2027" academic year assigned to a default semester,
+     * which is created on first use.
+     */
     protected UUID insertGroup(String name, UUID studiesId) {
+        List<UUID> existing = jdbcTemplate.queryForList(
+                "SELECT id FROM semesters WHERE name = 'Default semester'", UUID.class);
+        UUID semesterId = existing.isEmpty() ? insertSemester("Default semester") : existing.get(0);
+
+        return insertGroup(name, studiesId, semesterId, "2026/2027");
+    }
+
+    protected UUID insertGroup(String name, UUID studiesId, UUID semesterId, String academicYear) {
         UUID id = UUID.randomUUID();
         jdbcTemplate.update(
-                "INSERT INTO academic_groups (id, name, academic_year, studies_id) VALUES (?, ?, '2026/2027', ?)",
-                id, name, studiesId
+                "INSERT INTO academic_groups (id, name, academic_year, studies_id, semester_id) "
+                        + "VALUES (?, ?, ?, ?, ?)",
+                id, name, academicYear, studiesId, semesterId
         );
         return id;
     }
@@ -107,7 +126,7 @@ public abstract class ScheduleDataIntegrationTest extends BaseIntegrationTest {
     protected UUID insertSubject(String code, String name, String type) {
         UUID id = UUID.randomUUID();
         jdbcTemplate.update(
-                "INSERT INTO subjects (id, code, name, type, ects_points) VALUES (?, ?, ?, '" + type + "', 5)",
+                "INSERT INTO subjects (id, code, name, type) VALUES (?, ?, ?, '" + type + "')",
                 id, code, name
         );
         return id;

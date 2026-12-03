@@ -1,13 +1,14 @@
 package com.gakkomobile.building;
 
-import com.gakkomobile.building.dto.BuildingIdentifiersResponseDTO;
+import com.gakkomobile.building.dto.BuildingEntryResponseDTO;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("api/v1/buildings")
@@ -15,8 +16,10 @@ import java.util.List;
 public class BuildingController {
     private final BuildingService buildingService;
 
-    @GetMapping("/identifiers")
-    public ResponseEntity<List<BuildingIdentifiersResponseDTO>> getBuildingIdentifiers() {
-        return ResponseEntity.ok(buildingService.getAllBuildingIdentifiers());
+    @GetMapping
+    public ResponseEntity<Page<BuildingEntryResponseDTO>> getAll(
+            @PageableDefault(size = 20, sort = "name") Pageable pageable
+    ) {
+        return ResponseEntity.ok(buildingService.getAll(pageable));
     }
 }

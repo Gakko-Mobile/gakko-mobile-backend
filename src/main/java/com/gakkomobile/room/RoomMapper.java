@@ -1,6 +1,6 @@
 package com.gakkomobile.room;
 
-import com.gakkomobile.room.dto.RoomIdentifiersResponseDTO;
+import com.gakkomobile.room.dto.RoomEntryResponseDTO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -8,5 +8,5 @@ import org.mapstruct.Mapping;
 public interface RoomMapper {
 
     @Mapping(source = "building.name", target = "buildingName")
-    RoomIdentifiersResponseDTO toDto(RoomEntity entity);
+    RoomEntryResponseDTO toDto(RoomEntity entity);
 }

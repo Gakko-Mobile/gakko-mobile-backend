@@ -2,15 +2,16 @@ package com.gakkomobile.subject;
 
 import com.gakkomobile.exception.ExceptionErrorConstants;
 import com.gakkomobile.exception.ResourceNotFoundException;
-import com.gakkomobile.subject.dto.SubjectIdentifiersResponseDTO;
+import com.gakkomobile.subject.dto.SubjectResponseDTO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 
 import java.util.List;
 import java.util.Optional;
@@ -58,32 +59,33 @@ class SubjectServiceTest {
     }
 
     @Test
-    void searchSubjectIdentifiers_shouldQueryByNameOrCodeSortedByNameAndMapResults() {
+    void searchSubjects_shouldQueryByNameOrCodeAndMapResults() {
         // given
-        Pageable pageable = PageRequest.of(1, 5, Sort.by("name"));
+        Pageable pageable = PageRequest.of(1, 5);
         SubjectEntity subject = new SubjectEntity();
-        SubjectIdentifiersResponseDTO dto = new SubjectIdentifiersResponseDTO(
-                UUID.randomUUID(), "ENG", "English B22");
+        SubjectResponseDTO dto = new SubjectResponseDTO(
+                UUID.randomUUID(), "ENG", "English B22", SubjectType.LANGUAGE_COURSE);
 
-        when(subjectRepository.searchByNameOrCode("eng", pageable)).thenReturn(List.of(subject));
+        when(subjectRepository.searchByNameOrCode("eng", pageable))
+                .thenReturn(new PageImpl<>(List.of(subject)));
         when(subjectMapper.toDto(subject)).thenReturn(dto);
 
         // when
-        List<SubjectIdentifiersResponseDTO> result = subjectService.searchSubjectIdentifiers("eng", 1, 5);
+        Page<SubjectResponseDTO> result = subjectService.searchSubjects("eng", pageable);
 
         // then
-        assertThat(result).containsExactly(dto);
+        assertThat(result.getContent()).containsExactly(dto);
         verify(subjectRepository).searchByNameOrCode("eng", pageable);
     }
 
     @Test
-    void searchSubjectIdentifiers_shouldReturnEmptyList_whenNothingMatches() {
+    void searchSubjects_shouldReturnEmptyPage_whenNothingMatches() {
         // given
-        Pageable pageable = PageRequest.of(0, 5, Sort.by("name"));
-        when(subjectRepository.searchByNameOrCode("zzz", pageable)).thenReturn(List.of());
+        Pageable pageable = PageRequest.of(0, 5);
+        when(subjectRepository.searchByNameOrCode("zzz", pageable)).thenReturn(Page.empty(pageable));
 
         // when and then
-        assertThat(subjectService.searchSubjectIdentifiers("zzz", 0, 5)).isEmpty();
+        assertThat(subjectService.searchSubjects("zzz", pageable)).isEmpty();
         verifyNoInteractions(subjectMapper);
     }
 }

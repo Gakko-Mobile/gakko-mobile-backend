@@ -1,11 +1,13 @@
 package com.gakkomobile.academicgroup;
 
-import com.gakkomobile.academicgroup.dto.AcademicGroupIdentifiersResponseDTO;
+import com.gakkomobile.academicgroup.dto.AcademicGroupEntryResponseDTO;
 import com.gakkomobile.academicgroup.exception.AcademicGroupNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -15,15 +17,16 @@ public class AcademicGroupService {
     private final AcademicGroupRepository academicGroupRepository;
     private final AcademicGroupMapper academicGroupMapper;
 
-    public List<AcademicGroupIdentifiersResponseDTO> searchGroupIdentifiers(
-            String studiesName,
-            String academicYear
+    @Transactional(readOnly = true)
+    public Page<AcademicGroupEntryResponseDTO> searchGroups(
+            UUID studiesId,
+            String academicYear,
+            UUID semesterId,
+            Pageable pageable
     ) {
         return academicGroupRepository
-                .findAllByStudies_NameAndAcademicYear(studiesName, academicYear)
-                .stream()
-                .map(academicGroupMapper::toDto)
-                .toList();
+                .searchByStudiesIdAndAcademicYearAndSemesterId(studiesId, academicYear, semesterId, pageable)
+                .map(academicGroupMapper::toDto);
     }
 
     public boolean existsById(UUID id) {

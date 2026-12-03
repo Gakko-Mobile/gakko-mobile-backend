@@ -3,13 +3,15 @@ package com.gakkomobile.groupclass;
 import com.gakkomobile.groupclass.dto.CreateClassSlotRequestDTO;
 import com.gakkomobile.groupclass.dto.CreateGroupClassRequestDTO;
 import com.gakkomobile.groupclass.dto.CreateScheduleRequestDTO;
+import com.gakkomobile.groupclass.dto.GroupClassEntryResponseDTO;
 import com.gakkomobile.groupclass.dto.GroupClassResponseDTO;
-import com.gakkomobile.groupclass.dto.GroupClassWithSlotsResponseDTO;
-import com.gakkomobile.groupclass.dto.UpdateClassSlotRequestDTO;
 import com.gakkomobile.groupclass.dto.UpdateGroupClassRequestDTO;
-import com.gakkomobile.groupclass.utils.ScheduleFilterOption;
+import com.gakkomobile.subject.SubjectType;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -34,76 +37,94 @@ import java.util.UUID;
 public class GroupClassController {
     private final GroupClassService groupClassService;
 
-    @GetMapping("/day")
-    public ResponseEntity<List<GroupClassResponseDTO>> getDailySchedule(
-            @RequestParam(name = "filter-option") ScheduleFilterOption filterOption,
+    @GetMapping("/slots")
+    @PreAuthorize("hasAnyRole('STUDENT', 'EMPLOYEE', 'ADMIN', 'LECTURER')")
+    public ResponseEntity<Page<GroupClassEntryResponseDTO>> searchGroupClasses(
+            @RequestParam(name = "start-date", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(name = "end-date", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(name = "building-id", required = false) UUID buildingId,
+            @RequestParam(name = "study-id", required = false) UUID studyId,
+            @RequestParam(name = "semester-id", required = false) UUID semesterId,
+            @RequestParam(name = "group-ids", required = false) Set<UUID> groupIds,
+            @RequestParam(name = "class-types", required = false) Set<SubjectType> classTypes,
             @RequestParam(name = "user-email", required = false) String userEmail,
-            @RequestParam(name = "group-id", required = false) UUID groupId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+            @PageableDefault(size = 20) Pageable pageable
     ) {
-        List<GroupClassResponseDTO> responseBody = groupClassService.getDailySchedule(
-                filterOption,
-                userEmail,
-                groupId,
-                date
+        GroupClassSearchCriteria criteria = new GroupClassSearchCriteria(
+                startDate,
+                endDate,
+                buildingId,
+                studyId,
+                semesterId,
+                groupIds,
+                classTypes,
+                userEmail
         );
 
-        return ResponseEntity.ok(responseBody);
+        return ResponseEntity.ok(groupClassService.searchGroupClasses(criteria, pageable));
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('STUDENT', 'EMPLOYEE', 'ADMIN', 'LECTURER')")
+    public ResponseEntity<GroupClassResponseDTO> getGroupClass(@PathVariable UUID id) {
+        return ResponseEntity.ok(groupClassService.getGroupClass(id));
     }
 
     @PostMapping
     @PreAuthorize("hasAnyRole('EMPLOYEE', 'ADMIN')")
-    public ResponseEntity<GroupClassWithSlotsResponseDTO> createGroupClass(
+    public ResponseEntity<GroupClassResponseDTO> createGroupClass(
             @Valid @RequestBody CreateGroupClassRequestDTO request
     ) {
-        GroupClassWithSlotsResponseDTO responseBody = groupClassService.createGroupClass(request);
+        GroupClassResponseDTO responseBody = groupClassService.createGroupClass(request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(responseBody);
     }
 
     @PostMapping("/schedule")
     @PreAuthorize("hasAnyRole('EMPLOYEE', 'ADMIN')")
-    public ResponseEntity<List<GroupClassWithSlotsResponseDTO>> createSchedule(
+    public ResponseEntity<List<GroupClassResponseDTO>> createSchedule(
             @Valid @RequestBody CreateScheduleRequestDTO request
     ) {
-        List<GroupClassWithSlotsResponseDTO> responseBody = groupClassService.createSchedule(request);
+        List<GroupClassResponseDTO> responseBody = groupClassService.createSchedule(request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(responseBody);
     }
 
     @PostMapping("/{id}/slots")
     @PreAuthorize("hasAnyRole('EMPLOYEE', 'ADMIN')")
-    public ResponseEntity<GroupClassWithSlotsResponseDTO> createClassSlot(
+    public ResponseEntity<GroupClassResponseDTO> createClassSlot(
             @PathVariable UUID id,
             @Valid @RequestBody CreateClassSlotRequestDTO request
     ) {
-        GroupClassWithSlotsResponseDTO responseBody = groupClassService.createClassSlot(id, request);
+        GroupClassResponseDTO responseBody = groupClassService.createClassSlot(id, request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(responseBody);
     }
 
-    @PutMapping("/{id}/slots/{date}")
+    @DeleteMapping("/{id}/slots")
     @PreAuthorize("hasAnyRole('EMPLOYEE', 'ADMIN')")
-    public ResponseEntity<GroupClassWithSlotsResponseDTO> updateClassSlot(
+    public ResponseEntity<GroupClassResponseDTO> deleteClassSlotsFromDate(
             @PathVariable UUID id,
-            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @Valid @RequestBody UpdateClassSlotRequestDTO request
+            @RequestParam("from") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from
     ) {
-        return ResponseEntity.ok(groupClassService.updateClassSlot(id, date, request));
+        return groupClassService.deleteClassSlotsFromDate(id, from)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
-    @DeleteMapping("/{id}/slots/{date}")
+    @DeleteMapping("/slots/{id}")
     @PreAuthorize("hasAnyRole('EMPLOYEE', 'ADMIN')")
-    public ResponseEntity<GroupClassWithSlotsResponseDTO> deleteClassSlot(
-            @PathVariable UUID id,
-            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
-    ) {
-        return ResponseEntity.ok(groupClassService.deleteClassSlot(id, date));
+    public ResponseEntity<GroupClassResponseDTO> deleteClassSlot(@PathVariable UUID id) {
+        return groupClassService.deleteClassSlot(id)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('EMPLOYEE', 'ADMIN')")
-    public ResponseEntity<GroupClassWithSlotsResponseDTO> updateGroupClass(
+    public ResponseEntity<GroupClassResponseDTO> updateGroupClass(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateGroupClassRequestDTO request
     ) {

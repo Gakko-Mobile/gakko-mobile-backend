@@ -1,10 +1,14 @@
 package com.gakkomobile.user;
 
 import com.gakkomobile.user.dto.UpdateAppLanguageRequestDTO;
-import com.gakkomobile.user.dto.UserIdentifiersResponseDTO;
+import com.gakkomobile.user.dto.UserEntryResponseDTO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -13,31 +17,26 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("api/v1/users")
 @RequiredArgsConstructor
 public class UserController {
     private final UserService userService;
 
-        @GetMapping("/identifiers")
-    public ResponseEntity<List<UserIdentifiersResponseDTO>> searchUserIdentifiers(
+    @GetMapping
+    @PreAuthorize("hasAnyRole('STUDENT', 'EMPLOYEE', 'ADMIN', 'LECTURER')")
+    public ResponseEntity<Page<UserEntryResponseDTO>> searchUsers(
             @AuthenticationPrincipal UserEntity user,
-            @RequestParam(name = "name-or-index-search") String nameIndexSearch,
-            @RequestParam(name = "role") Role selectedRole,
-            @RequestParam(name = "page", defaultValue = "0") Integer pageNum,
-            @RequestParam(name = "limit", defaultValue = "5") Integer limit
+            @RequestParam(name = "name-or-index-search", required = false) String nameIndexSearch,
+            @RequestParam(name = "role", required = false) Role selectedRole,
+            @PageableDefault(size = 20, sort = {"lastName", "firstName"}) Pageable pageable
     ) {
-        List<UserIdentifiersResponseDTO> responseBody = userService.searchUserIdentifiers(
+        return ResponseEntity.ok(userService.searchUsers(
                 user.getRole(),
                 nameIndexSearch,
                 selectedRole,
-                pageNum,
-                limit
-        );
-
-        return ResponseEntity.ok(responseBody);
+                pageable
+        ));
     }
 
     @PatchMapping("/me/language")

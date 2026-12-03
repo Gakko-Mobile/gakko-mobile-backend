@@ -1,6 +1,6 @@
 package com.gakkomobile.subject;
 
-import com.gakkomobile.subject.dto.SubjectIdentifiersResponseDTO;
+import com.gakkomobile.subject.dto.SubjectResponseDTO;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 
@@ -13,19 +13,19 @@ class SubjectMapperTest {
     private final SubjectMapper mapper = Mappers.getMapper(SubjectMapper.class);
 
     @Test
-    void toDto_shouldMapIdCodeAndName() {
+    void toDto_shouldMapIdCodeNameAndType() {
         // given
         SubjectEntity subject = new SubjectEntity();
         subject.setId(UUID.randomUUID());
         subject.setCode("ENG");
         subject.setName("English B22");
         subject.setType(SubjectType.LANGUAGE_COURSE);
-        subject.setEctsPoints(4);
 
         // when
-        SubjectIdentifiersResponseDTO dto = mapper.toDto(subject);
+        SubjectResponseDTO dto = mapper.toDto(subject);
 
         // then
-        assertThat(dto).isEqualTo(new SubjectIdentifiersResponseDTO(subject.getId(), "ENG", "English B22"));
+        assertThat(dto).isEqualTo(new SubjectResponseDTO(
+                subject.getId(), "ENG", "English B22", SubjectType.LANGUAGE_COURSE));
     }
 }

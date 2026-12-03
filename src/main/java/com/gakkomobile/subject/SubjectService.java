@@ -2,14 +2,13 @@ package com.gakkomobile.subject;
 
 import com.gakkomobile.exception.ExceptionErrorConstants;
 import com.gakkomobile.exception.ResourceNotFoundException;
-import com.gakkomobile.subject.dto.SubjectIdentifiersResponseDTO;
+import com.gakkomobile.subject.dto.SubjectResponseDTO;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -25,16 +24,9 @@ public class SubjectService {
                 ));
     }
 
-    public List<SubjectIdentifiersResponseDTO> searchSubjectIdentifiers(
-            String nameOrCodeSearch,
-            int pageNum,
-            int limit
-    ) {
-        Pageable pageable = PageRequest.of(pageNum, limit, Sort.by("name"));
-
+    @Transactional(readOnly = true)
+    public Page<SubjectResponseDTO> searchSubjects(String nameOrCodeSearch, Pageable pageable) {
         return subjectRepository.searchByNameOrCode(nameOrCodeSearch, pageable)
-                .stream()
-                .map(subjectMapper::toDto)
-                .toList();
+                .map(subjectMapper::toDto);
     }
 }

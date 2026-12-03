@@ -1,6 +1,6 @@
 package com.gakkomobile.building;
 
-import com.gakkomobile.building.dto.BuildingIdentifiersResponseDTO;
+import com.gakkomobile.building.dto.BuildingEntryResponseDTO;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 
@@ -21,6 +21,6 @@ class BuildingMapperTest {
 
         // when and then
         assertThat(mapper.toDto(building))
-                .isEqualTo(new BuildingIdentifiersResponseDTO(building.getId(), "Main Campus"));
+                .isEqualTo(new BuildingEntryResponseDTO(building.getId(), "Main Campus"));
     }
 }

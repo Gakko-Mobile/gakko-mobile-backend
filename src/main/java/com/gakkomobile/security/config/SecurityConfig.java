@@ -42,12 +42,6 @@ public class SecurityConfig {
                                 "/api/v1/auth/refresh"
                         ).permitAll()
                         .requestMatchers(
-                                "/users/identifiers",
-                                "/group-classes/day",
-                                "/academic-groups/indetifiers",
-                                "/studies"
-                        ).hasAnyAuthority("STUDENT", "EMPLOYEE", "ADMIN", "LECTURER")
-                        .requestMatchers(
                                 "/error",
                                 "/events/day"
                         )

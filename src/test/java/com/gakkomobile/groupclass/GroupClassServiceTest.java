@@ -3,29 +3,31 @@ package com.gakkomobile.groupclass;
 import com.gakkomobile.academicgroup.AcademicGroupEntity;
 import com.gakkomobile.academicgroup.AcademicGroupService;
 import com.gakkomobile.academicgroup.exception.AcademicGroupNotFoundException;
-import com.gakkomobile.exception.BadSearchParamsException;
+import com.gakkomobile.building.BuildingService;
 import com.gakkomobile.exception.ExceptionErrorConstants;
 import com.gakkomobile.exception.ResourceNotFoundException;
 import com.gakkomobile.groupclass.dto.ClassSlotDTO;
 import com.gakkomobile.groupclass.dto.CreateClassSlotRequestDTO;
 import com.gakkomobile.groupclass.dto.CreateGroupClassRequestDTO;
 import com.gakkomobile.groupclass.dto.CreateScheduleRequestDTO;
+import com.gakkomobile.groupclass.dto.GroupClassEntryResponseDTO;
 import com.gakkomobile.groupclass.dto.GroupClassResponseDTO;
-import com.gakkomobile.groupclass.dto.GroupClassWithSlotsResponseDTO;
 import com.gakkomobile.groupclass.dto.ScheduleGroupClassDTO;
-import com.gakkomobile.groupclass.dto.UpdateClassSlotRequestDTO;
 import com.gakkomobile.groupclass.dto.UpdateGroupClassRequestDTO;
 import com.gakkomobile.groupclass.exception.ClassSlotConflictException;
 import com.gakkomobile.groupclass.exception.InvalidScheduleException;
-import com.gakkomobile.groupclass.utils.ScheduleFilterOption;
 import com.gakkomobile.room.RoomEntity;
 import com.gakkomobile.room.RoomService;
+import com.gakkomobile.semester.SemesterService;
+import com.gakkomobile.studies.StudiesService;
 import com.gakkomobile.subject.SubjectEntity;
 import com.gakkomobile.subject.SubjectService;
+import com.gakkomobile.subject.SubjectType;
 import com.gakkomobile.user.UserEntity;
 import com.gakkomobile.user.UserService;
 import com.gakkomobile.user.exception.NotALecturerException;
 import com.gakkomobile.user.exception.UserNotFoundException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,6 +36,12 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -76,6 +84,12 @@ class GroupClassServiceTest {
     private RoomService roomService;
     @Mock
     private UserService userService;
+    @Mock
+    private BuildingService buildingService;
+    @Mock
+    private StudiesService studiesService;
+    @Mock
+    private SemesterService semesterService;
 
     @InjectMocks
     private GroupClassService groupClassService;
@@ -86,6 +100,8 @@ class GroupClassServiceTest {
     private ArgumentCaptor<GroupClassEntity> groupClassCaptor;
     @Captor
     private ArgumentCaptor<ClassSlotEntity> slotCaptor;
+    @Captor
+    private ArgumentCaptor<Pageable> pageableCaptor;
 
     private final UUID subjectId = UUID.randomUUID();
     private final UUID roomId = UUID.randomUUID();
@@ -97,110 +113,279 @@ class GroupClassServiceTest {
     private final Set<AcademicGroupEntity> groups = Set.of(new AcademicGroupEntity());
     private final Set<UserEntity> lecturers = Set.of(new UserEntity());
 
-    // ---------------------------------------------------------------- getDailySchedule
+    // ---------------------------------------------------------------- searchGroupClasses
 
     @Nested
-    class GetDailySchedule {
+    class SearchGroupClasses {
 
-        @Test
-        void individualFilter_shouldReturnMappedResponses() {
-            // given
-            LocalDate date = LocalDate.of(2026, 10, 3);
-            String email = "danisa.novikova@gmail.com";
+        private final LocalDate startDate = LocalDate.of(2026, 10, 5);
+        private final LocalDate endDate = LocalDate.of(2026, 10, 11);
+
+    @Test
+        void shouldReturnMappedPageWithFixedSortIgnoringClientSort() {
+        // given
+            GroupClassSearchCriteria criteria = criteria(null, null, null, null, null, null);
             ClassSlotEntity slot = new ClassSlotEntity();
-            GroupClassResponseDTO expectedDto = dailyDto();
+            GroupClassEntryResponseDTO expectedDto = entryDto();
+            Pageable clientPageable = PageRequest.of(2, 5, Sort.by("createdAt").descending());
 
-            when(classSlotRepository.findSlotsByUserEmailAndDate(email, date)).thenReturn(List.of(slot));
-            when(groupClassMapper.toDto(slot)).thenReturn(expectedDto);
+            when(classSlotRepository.findAll(any(Specification.class), any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of(slot), PageRequest.of(2, 5), 11));
+            when(groupClassMapper.toEntryDto(slot)).thenReturn(expectedDto);
 
             // when
-            List<GroupClassResponseDTO> result = groupClassService.getDailySchedule(
-                    ScheduleFilterOption.INDIVIDUAL, email, null, date
-            );
+            Page<GroupClassEntryResponseDTO> result = groupClassService.searchGroupClasses(criteria, clientPageable);
 
             // then
-            assertThat(result).containsExactly(expectedDto);
-            verify(userService).existsByEmail(email);
-            verify(classSlotRepository).findSlotsByUserEmailAndDate(email, date);
+            assertThat(result.getContent()).containsExactly(expectedDto);
+            assertThat(result.getTotalElements()).isEqualTo(11);
+
+            verify(classSlotRepository).findAll(any(Specification.class), pageableCaptor.capture());
+            Pageable usedPageable = pageableCaptor.getValue();
+            assertThat(usedPageable.getPageNumber()).isEqualTo(2);
+            assertThat(usedPageable.getPageSize()).isEqualTo(5);
+            assertThat(usedPageable.getSort()).isEqualTo(Sort.by("classDate", "groupClass.startTime", "id"));
         }
 
         @Test
-        void individualFilter_shouldThrow_whenEmailIsNull() {
+        void shouldNotCheckExistenceOfFiltersThatAreNotProvided() {
             // given
-            LocalDate date = LocalDate.now();
+            GroupClassSearchCriteria criteria = new GroupClassSearchCriteria(
+                    startDate, endDate, null, null, null, Set.of(), Set.of(), null
+            );
+
+            when(classSlotRepository.findAll(any(Specification.class), any(Pageable.class)))
+                    .thenReturn(Page.empty());
+
+            // when
+            Page<GroupClassEntryResponseDTO> result = groupClassService.searchGroupClasses(criteria, PageRequest.of(0, 20));
+
+            // then
+            assertThat(result.getContent()).isEmpty();
+            verifyNoInteractions(buildingService, studiesService, semesterService, academicGroupService, userService);
+        }
+
+        @Test
+        void shouldCheckExistenceOfEveryProvidedFilter() {
+            // given
+            UUID buildingId = UUID.randomUUID();
+            UUID studyId = UUID.randomUUID();
+            UUID semesterId = UUID.randomUUID();
+            Set<UUID> groupIds = Set.of(UUID.randomUUID(), UUID.randomUUID());
+        String email = "danisa.novikova@gmail.com";
+            GroupClassSearchCriteria criteria = new GroupClassSearchCriteria(
+                    startDate, endDate, buildingId, studyId, semesterId, groupIds,
+                    Set.of(SubjectType.LECTURE, SubjectType.TUTORIAL), email
+            );
+
+            when(classSlotRepository.findAll(any(Specification.class), any(Pageable.class)))
+                    .thenReturn(Page.empty());
+
+            // when
+            groupClassService.searchGroupClasses(criteria, PageRequest.of(0, 20));
+
+            // then
+            verify(buildingService).getById(buildingId);
+            verify(studiesService).getById(studyId);
+            verify(semesterService).getById(semesterId);
+            verify(academicGroupService).getAllByIds(groupIds);
+            verify(userService).existsByEmail(email);
+        }
+
+        @Test
+        void shouldAcceptSingleDayRange() {
+            // given
+            GroupClassSearchCriteria criteria = new GroupClassSearchCriteria(
+                    startDate, startDate, null, null, null, null, null, null
+            );
+
+            when(classSlotRepository.findAll(any(Specification.class), any(Pageable.class)))
+                    .thenReturn(Page.empty());
+
+        // when
+            Page<GroupClassEntryResponseDTO> result = groupClassService.searchGroupClasses(criteria, PageRequest.of(0, 20));
+
+            // then
+            assertThat(result.getContent()).isEmpty();
+            verify(classSlotRepository).findAll(any(Specification.class), any(Pageable.class));
+        }
+
+        @Test
+        void shouldAcceptMissingDates() {
+            // given
+            GroupClassSearchCriteria criteria = new GroupClassSearchCriteria(
+                    null, null, null, null, null, null, null, null
+            );
+            GroupClassSearchCriteria onlyStart = new GroupClassSearchCriteria(
+                    startDate, null, null, null, null, null, null, null
+            );
+            GroupClassSearchCriteria onlyEnd = new GroupClassSearchCriteria(
+                    null, endDate, null, null, null, null, null, null
+            );
+
+            when(classSlotRepository.findAll(any(Specification.class), any(Pageable.class)))
+                    .thenReturn(Page.empty());
+
+            // when
+            groupClassService.searchGroupClasses(criteria, PageRequest.of(0, 20));
+            groupClassService.searchGroupClasses(onlyStart, PageRequest.of(0, 20));
+            groupClassService.searchGroupClasses(onlyEnd, PageRequest.of(0, 20));
+
+        // then
+            verify(classSlotRepository, times(3)).findAll(any(Specification.class), any(Pageable.class));
+        }
+
+        @Test
+        void shouldThrow_whenEndDateIsBeforeStartDate() {
+            // given
+            GroupClassSearchCriteria criteria = new GroupClassSearchCriteria(
+                    endDate, startDate, null, null, null, null, null, null
+            );
 
             // when and then
-            assertThatThrownBy(() -> groupClassService.getDailySchedule(
-                    ScheduleFilterOption.INDIVIDUAL, null, null, date))
-                    .isInstanceOf(BadSearchParamsException.class)
-                    .hasMessage(ExceptionErrorConstants.EMAIL_NOT_PROVIDED);
+            assertThatThrownBy(() -> groupClassService.searchGroupClasses(criteria, PageRequest.of(0, 20)))
+                    .isInstanceOf(InvalidScheduleException.class)
+                    .hasMessage(ExceptionErrorConstants.SCHEDULE_SEARCH_END_DATE_BEFORE_START_DATE
+                            .formatted(startDate, endDate));
 
-            verifyNoInteractions(userService, classSlotRepository, groupClassMapper);
+            verifyNoInteractions(classSlotRepository, groupClassMapper);
+    }
+
+    @Test
+        void shouldThrow_whenBuildingNotFound() {
+        // given
+            UUID buildingId = UUID.randomUUID();
+            GroupClassSearchCriteria criteria = criteria(buildingId, null, null, null, null, null);
+
+            when(buildingService.getById(buildingId)).thenThrow(
+                    new ResourceNotFoundException(ExceptionErrorConstants.BUILDING_NOT_FOUND.formatted(buildingId)));
+
+        // when and then
+            assertThatThrownBy(() -> groupClassService.searchGroupClasses(criteria, PageRequest.of(0, 20)))
+                    .isInstanceOf(ResourceNotFoundException.class)
+                    .hasMessage(ExceptionErrorConstants.BUILDING_NOT_FOUND.formatted(buildingId));
+
+            verifyNoInteractions(classSlotRepository);
+    }
+
+    @Test
+        void shouldThrow_whenStudyNotFound() {
+        // given
+            UUID studyId = UUID.randomUUID();
+            GroupClassSearchCriteria criteria = criteria(null, studyId, null, null, null, null);
+
+            when(studiesService.getById(studyId)).thenThrow(
+                    new ResourceNotFoundException(ExceptionErrorConstants.STUDIES_NOT_FOUND.formatted(studyId)));
+
+            // when and then
+            assertThatThrownBy(() -> groupClassService.searchGroupClasses(criteria, PageRequest.of(0, 20)))
+                    .isInstanceOf(ResourceNotFoundException.class)
+                    .hasMessage(ExceptionErrorConstants.STUDIES_NOT_FOUND.formatted(studyId));
+
+            verifyNoInteractions(classSlotRepository);
         }
 
         @Test
-        void individualFilter_shouldThrow_whenUserNotFound() {
+        void shouldThrow_whenSemesterNotFound() {
             // given
-            LocalDate date = LocalDate.now();
-            String email = "unknown@gmail.com";
+            UUID semesterId = UUID.randomUUID();
+            GroupClassSearchCriteria criteria = criteria(null, null, semesterId, null, null, null);
+
+            when(semesterService.getById(semesterId)).thenThrow(
+                    new ResourceNotFoundException(ExceptionErrorConstants.SEMESTER_NOT_FOUND.formatted(semesterId)));
+
+            // when and then
+            assertThatThrownBy(() -> groupClassService.searchGroupClasses(criteria, PageRequest.of(0, 20)))
+                    .isInstanceOf(ResourceNotFoundException.class)
+                    .hasMessage(ExceptionErrorConstants.SEMESTER_NOT_FOUND.formatted(semesterId));
+
+            verifyNoInteractions(classSlotRepository);
+        }
+
+        @Test
+        void shouldThrow_whenGroupNotFound() {
+            // given
+            Set<UUID> groupIds = Set.of(groupId);
+            GroupClassSearchCriteria criteria = criteria(null, null, null, groupIds, null, null);
+
+            when(academicGroupService.getAllByIds(groupIds)).thenThrow(new AcademicGroupNotFoundException());
+
+            // when and then
+            assertThatThrownBy(() -> groupClassService.searchGroupClasses(criteria, PageRequest.of(0, 20)))
+                    .isInstanceOf(AcademicGroupNotFoundException.class);
+
+            verifyNoInteractions(classSlotRepository);
+        }
+
+        @Test
+        void shouldThrow_whenUserNotFound() {
+            // given
+        String email = "unknown@gmail.com";
+            GroupClassSearchCriteria criteria = criteria(null, null, null, null, null, email);
 
             doThrow(new UserNotFoundException()).when(userService).existsByEmail(email);
 
-            // when and then
-            assertThatThrownBy(() -> groupClassService.getDailySchedule(
-                    ScheduleFilterOption.INDIVIDUAL, email, null, date))
-                    .isInstanceOf(UserNotFoundException.class);
+        // when and then
+            assertThatThrownBy(() -> groupClassService.searchGroupClasses(criteria, PageRequest.of(0, 20)))
+                .isInstanceOf(UserNotFoundException.class);
 
-            verifyNoInteractions(classSlotRepository, groupClassMapper);
+            verifyNoInteractions(classSlotRepository);
         }
 
-        @Test
-        void groupFilter_shouldReturnMappedResponses() {
-            // given
-            LocalDate date = LocalDate.of(2026, 10, 3);
-            ClassSlotEntity slot = new ClassSlotEntity();
-            GroupClassResponseDTO expectedDto = dailyDto();
+        private GroupClassSearchCriteria criteria(
+                UUID buildingId,
+                UUID studyId,
+                UUID semesterId,
+                Set<UUID> groupIds,
+                Set<SubjectType> classTypes,
+                String userEmail
+        ) {
+            return new GroupClassSearchCriteria(
+                    startDate, endDate, buildingId, studyId, semesterId, groupIds, classTypes, userEmail
+            );
+        }
+    }
 
-            when(academicGroupService.existsById(groupId)).thenReturn(true);
-            when(classSlotRepository.findSlotsByGroupIdAndDate(groupId, date)).thenReturn(List.of(slot));
-            when(groupClassMapper.toDto(slot)).thenReturn(expectedDto);
+    // ---------------------------------------------------------------- getGroupClass
 
-            // when
-            List<GroupClassResponseDTO> result = groupClassService.getDailySchedule(
-                    ScheduleFilterOption.GROUP, null, groupId, date
+    @Nested
+    class GetGroupClass {
+
+    @Test
+        void shouldReturnMappedGroupClass() {
+        // given
+            UUID classId = UUID.randomUUID();
+            GroupClassEntity existing = existingClass(classId, false, LocalDate.of(2026, 12, 7));
+            GroupClassResponseDTO expectedDto = new GroupClassResponseDTO(
+                    classId, 1, 1, "English B22", "ENG", "language course", false,
+                    Set.of("WIs I.1"), Set.of("Kowalski Jan"), "Main Campus", "Aula A",
+                    "08:15", "09:45", 90, List.of(new ClassSlotDTO(UUID.randomUUID(), "2026-12-07", "teams-1"))
             );
 
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+            when(groupClassMapper.toDto(existing)).thenReturn(expectedDto);
+
+            // when
+            GroupClassResponseDTO result = groupClassService.getGroupClass(classId);
+
             // then
-            assertThat(result).containsExactly(expectedDto);
-            verify(classSlotRepository).findSlotsByGroupIdAndDate(groupId, date);
+            assertThat(result).isSameAs(expectedDto);
+            verify(groupClassMapper).toDto(existing);
         }
 
         @Test
-        void groupFilter_shouldThrow_whenGroupIdIsNull() {
+        void shouldThrowResourceNotFound_whenGroupClassDoesNotExist() {
             // given
-            LocalDate date = LocalDate.now();
+            UUID classId = UUID.randomUUID();
+
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.empty());
 
             // when and then
-            assertThatThrownBy(() -> groupClassService.getDailySchedule(
-                    ScheduleFilterOption.GROUP, null, null, date))
-                    .isInstanceOf(BadSearchParamsException.class);
+            assertThatThrownBy(() -> groupClassService.getGroupClass(classId))
+                    .isInstanceOf(ResourceNotFoundException.class)
+                    .hasMessage(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND.formatted(classId));
 
-            verifyNoInteractions(academicGroupService, classSlotRepository, groupClassMapper);
-        }
-
-        @Test
-        void groupFilter_shouldThrow_whenGroupNotFound() {
-            // given
-            LocalDate date = LocalDate.now();
-
-            when(academicGroupService.existsById(groupId)).thenReturn(false);
-
-            // when and then
-            assertThatThrownBy(() -> groupClassService.getDailySchedule(
-                    ScheduleFilterOption.GROUP, null, groupId, date))
-                    .isInstanceOf(AcademicGroupNotFoundException.class);
-
-            verifyNoInteractions(classSlotRepository, groupClassMapper);
+            verifyNoInteractions(groupClassMapper);
         }
     }
 
@@ -224,8 +409,8 @@ class GroupClassServiceTest {
                     )
             );
 
-            // when
-            List<GroupClassWithSlotsResponseDTO> result = groupClassService.createSchedule(request);
+        // when
+            List<GroupClassResponseDTO> result = groupClassService.createSchedule(request);
 
             // then
             verify(groupClassRepository).saveAll(groupClassListCaptor.capture());
@@ -272,11 +457,11 @@ class GroupClassServiceTest {
             );
 
             // when
-            List<GroupClassWithSlotsResponseDTO> result = groupClassService.createSchedule(request);
+            List<GroupClassResponseDTO> result = groupClassService.createSchedule(request);
 
-            // then
+        // then
             assertThat(result)
-                    .extracting(GroupClassWithSlotsResponseDTO::classDate, GroupClassWithSlotsResponseDTO::startTime)
+                    .extracting(dto -> dto.slots().get(0).date(), GroupClassResponseDTO::startTime)
                     .containsExactly(
                             org.assertj.core.groups.Tuple.tuple("2026-11-23", "10:00"),
                             org.assertj.core.groups.Tuple.tuple("2026-11-23", "14:00"),
@@ -303,11 +488,11 @@ class GroupClassServiceTest {
             verify(groupClassRepository).saveAll(groupClassListCaptor.capture());
             assertThat(slotDates(groupClassListCaptor.getValue().get(0))).containsExactly(
                     LocalDate.of(2026, 11, 30), LocalDate.of(2026, 12, 7));
-        }
+    }
 
-        @Test
+    @Test
         void shouldIncludeBothBoundaryDates() {
-            // given
+        // given
             stubReferenceData();
             stubSaveAllAndMapper();
             // Monday start and Monday end: both are included
@@ -338,7 +523,7 @@ class GroupClassServiceTest {
                     Set.of(scheduleEntry(DayOfWeek.MONDAY, START, END))
             );
 
-            // when and then
+        // when and then
             assertThat(groupClassService.createSchedule(request)).hasSize(1);
         }
 
@@ -365,11 +550,11 @@ class GroupClassServiceTest {
             verify(roomService, times(1)).getById(roomId);
             verify(academicGroupService, times(1)).getAllByIds(Set.of(groupId));
             verify(userService, times(1)).getLecturersByIds(Set.of(lecturerId));
-        }
+    }
 
-        @Test
+    @Test
         void shouldRejectEndDateBeforeStartDate() {
-            // given
+        // given
             CreateScheduleRequestDTO request = new CreateScheduleRequestDTO(
                     LocalDate.of(2026, 12, 1),
                     LocalDate.of(2026, 11, 1),
@@ -395,7 +580,7 @@ class GroupClassServiceTest {
                     Set.of(scheduleEntry(DayOfWeek.MONDAY, START, END))
             );
 
-            // when and then
+        // when and then
             assertThatThrownBy(() -> groupClassService.createSchedule(request))
                     .isInstanceOf(InvalidScheduleException.class)
                     .hasMessage(ExceptionErrorConstants.SCHEDULE_DATE_RANGE_TOO_LONG.formatted(
@@ -453,8 +638,8 @@ class GroupClassServiceTest {
 
         private void stubSaveAllAndMapper() {
             when(groupClassRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
-            when(groupClassMapper.toDtoWithSlots(any(GroupClassEntity.class)))
-                    .thenAnswer(invocation -> withSlotsDto(invocation.getArgument(0)));
+            when(groupClassMapper.toDto(any(GroupClassEntity.class)))
+                    .thenAnswer(invocation -> responseDto(invocation.getArgument(0)));
         }
     }
 
@@ -469,13 +654,13 @@ class GroupClassServiceTest {
             stubReferenceData();
             when(groupClassRepository.save(any(GroupClassEntity.class)))
                     .thenAnswer(invocation -> invocation.getArgument(0));
-            when(groupClassMapper.toDtoWithSlots(any(GroupClassEntity.class)))
-                    .thenAnswer(invocation -> withSlotsDto(invocation.getArgument(0)));
+            when(groupClassMapper.toDto(any(GroupClassEntity.class)))
+                    .thenAnswer(invocation -> responseDto(invocation.getArgument(0)));
             CreateGroupClassRequestDTO request = createRequest(
                     true, List.of(new CreateClassSlotRequestDTO(LocalDate.of(2026, 12, 14), "teams-abc")));
 
             // when
-            GroupClassWithSlotsResponseDTO result = groupClassService.createGroupClass(request);
+            GroupClassResponseDTO result = groupClassService.createGroupClass(request);
 
             // then
             verify(groupClassRepository).save(groupClassCaptor.capture());
@@ -492,7 +677,8 @@ class GroupClassServiceTest {
             assertThat(slot.getClassDate()).isEqualTo(LocalDate.of(2026, 12, 14));
             assertThat(slot.getMsTeamsCode()).isEqualTo("teams-abc");
             assertThat(slot.getGroupClass()).isSameAs(saved);
-            assertThat(result.slots()).containsExactly(new ClassSlotDTO("2026-12-14", "teams-abc"));
+            assertThat(result.oneTime()).isTrue();
+            assertThat(result.slots()).containsExactly(new ClassSlotDTO(null, "2026-12-14", "teams-abc"));
         }
 
         @Test
@@ -501,8 +687,8 @@ class GroupClassServiceTest {
             stubReferenceData();
             when(groupClassRepository.save(any(GroupClassEntity.class)))
                     .thenAnswer(invocation -> invocation.getArgument(0));
-            when(groupClassMapper.toDtoWithSlots(any(GroupClassEntity.class)))
-                    .thenAnswer(invocation -> withSlotsDto(invocation.getArgument(0)));
+            when(groupClassMapper.toDto(any(GroupClassEntity.class)))
+                    .thenAnswer(invocation -> responseDto(invocation.getArgument(0)));
             CreateGroupClassRequestDTO request = createRequest(false, List.of(
                     new CreateClassSlotRequestDTO(LocalDate.of(2026, 12, 21), null),
                     new CreateClassSlotRequestDTO(LocalDate.of(2026, 12, 7), null),
@@ -510,12 +696,13 @@ class GroupClassServiceTest {
             ));
 
             // when
-            GroupClassWithSlotsResponseDTO result = groupClassService.createGroupClass(request);
+            GroupClassResponseDTO result = groupClassService.createGroupClass(request);
 
             // then
             verify(groupClassRepository).save(groupClassCaptor.capture());
             assertThat(groupClassCaptor.getValue().isOneTime()).isFalse();
             assertThat(groupClassCaptor.getValue().getSlots()).hasSize(3);
+            assertThat(result.oneTime()).isFalse();
             assertThat(result.slots()).extracting(ClassSlotDTO::date)
                     .containsExactly("2026-12-07", "2026-12-14", "2026-12-21");
         }
@@ -633,14 +820,14 @@ class GroupClassServiceTest {
             when(roomService.getById(newRoomId)).thenReturn(newRoom);
             when(academicGroupService.getAllByIds(Set.of(newGroupId))).thenReturn(newGroups);
             when(userService.getLecturersByIds(Set.of(newLecturerId))).thenReturn(newLecturers);
-            when(groupClassMapper.toDtoWithSlots(existing)).thenAnswer(invocation -> withSlotsDto(existing));
+            when(groupClassMapper.toDto(existing)).thenAnswer(invocation -> responseDto(existing));
 
             // when
-            GroupClassWithSlotsResponseDTO result = groupClassService.updateGroupClass(
+            GroupClassResponseDTO result = groupClassService.updateGroupClass(
                     classId,
                     new UpdateGroupClassRequestDTO(
                             newSubjectId, newRoomId, Set.of(newGroupId), Set.of(newLecturerId),
-                            LocalTime.of(10, 0), LocalTime.of(11, 30)
+                            LocalTime.of(10, 0), LocalTime.of(11, 30), null, null
                     )
             );
 
@@ -705,6 +892,285 @@ class GroupClassServiceTest {
             assertThatThrownBy(() -> groupClassService.updateGroupClass(classId, updateRequest(START, END)))
                     .isInstanceOf(NotALecturerException.class);
         }
+
+        // ------------------------------------------------------------ dateFrom and slot
+
+        @BeforeEach
+        void identifyReferences() {
+            identifyReferenceData();
+        }
+
+        @Test
+        void shouldRejectDateFromAndSlotProvidedTogether() {
+            // given
+            UpdateGroupClassRequestDTO request = updateRequest(
+                    subjectId, LocalDate.of(2026, 12, 14),
+                    new ClassSlotDTO(UUID.randomUUID(), "2026-12-14", null));
+
+            // when and then
+            assertThatThrownBy(() -> groupClassService.updateGroupClass(UUID.randomUUID(), request))
+                    .isInstanceOf(InvalidScheduleException.class)
+                    .hasMessage(ExceptionErrorConstants.UPDATE_DATE_FROM_AND_SLOT_TOGETHER);
+
+            verifyNoInteractions(groupClassRepository, subjectService, roomService, academicGroupService, userService);
+        }
+
+        @Test
+        void shouldMoveSlotsFromDateToNewRecurringClassAndKeepEarlierOnesInOldClass() {
+            // given
+            UUID classId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false,
+                    LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 21));
+            slotOn(existing, LocalDate.of(2026, 12, 14)).setMsTeamsCode("teams-2");
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+            stubReferenceData();
+            when(groupClassRepository.save(any(GroupClassEntity.class)))
+                    .thenAnswer(invocation -> invocation.getArgument(0));
+            when(groupClassMapper.toDto(any(GroupClassEntity.class)))
+                    .thenAnswer(invocation -> responseDto(invocation.getArgument(0)));
+
+            // when
+            GroupClassResponseDTO result = groupClassService.updateGroupClass(
+                    classId, updateRequest(subjectId, LocalDate.of(2026, 12, 14), null));
+
+            // then
+            verify(groupClassRepository).save(groupClassCaptor.capture());
+            GroupClassEntity created = groupClassCaptor.getValue();
+            assertThat(created).isNotSameAs(existing);
+            assertThat(created.isOneTime()).isFalse();
+            assertThat(created.getSubject()).isSameAs(subject);
+            assertThat(slotDates(created)).containsExactly(LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 21));
+            assertThat(slotOn(created, LocalDate.of(2026, 12, 14)).getMsTeamsCode()).isEqualTo("teams-2");
+            assertThat(created.getSlots()).allSatisfy(slot -> assertThat(slot.getGroupClass()).isSameAs(created));
+            assertThat(slotDates(existing)).containsExactly(LocalDate.of(2026, 12, 7));
+            verify(groupClassRepository, never()).delete(any(GroupClassEntity.class));
+            assertThat(result.oneTime()).isFalse();
+            assertThat(result.slots()).extracting(ClassSlotDTO::date).containsExactly("2026-12-14", "2026-12-21");
+        }
+
+        @Test
+        void shouldDeleteOldClass_whenAllItsSlotsAreMovedFromDate() {
+            // given
+            UUID classId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false,
+                    LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14));
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+            stubReferenceData();
+            when(groupClassRepository.save(any(GroupClassEntity.class)))
+                    .thenAnswer(invocation -> invocation.getArgument(0));
+            when(groupClassMapper.toDto(any(GroupClassEntity.class)))
+                    .thenAnswer(invocation -> responseDto(invocation.getArgument(0)));
+
+            // when
+            GroupClassResponseDTO result = groupClassService.updateGroupClass(
+                    classId, updateRequest(subjectId, LocalDate.of(2026, 12, 7), null));
+
+            // then
+            assertThat(existing.getSlots()).isEmpty();
+            verify(groupClassRepository).delete(existing);
+            assertThat(result.slots()).extracting(ClassSlotDTO::date).containsExactly("2026-12-07", "2026-12-14");
+        }
+
+        @Test
+        void shouldThrowNotFound_whenNoSlotsOnOrAfterDateFrom() {
+            // given
+            UUID classId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false, LocalDate.of(2026, 12, 7));
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+            stubReferenceData();
+
+            // when and then
+            assertThatThrownBy(() -> groupClassService.updateGroupClass(
+                    classId, updateRequest(subjectId, LocalDate.of(2027, 1, 1), null)))
+                    .isInstanceOf(ResourceNotFoundException.class)
+                    .hasMessage(ExceptionErrorConstants.NO_SLOTS_FROM_DATE.formatted(classId, LocalDate.of(2027, 1, 1)));
+
+            verify(groupClassRepository, never()).save(any(GroupClassEntity.class));
+            assertThat(existing.getSlots()).hasSize(1);
+        }
+
+        @Test
+        void shouldUpdateSlotInPlace_whenClassDataIsTheSame() {
+            // given
+            UUID classId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false,
+                    LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14));
+            ClassSlotEntity slot = slotOn(existing, LocalDate.of(2026, 12, 7));
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+            stubReferenceData();
+            when(classSlotRepository.existsByGroupClassIdAndClassDate(classId, LocalDate.of(2026, 12, 9)))
+                    .thenReturn(false);
+            when(groupClassMapper.toDto(existing)).thenAnswer(invocation -> responseDto(existing));
+
+            // when
+            GroupClassResponseDTO result = groupClassService.updateGroupClass(classId, updateRequest(
+                    subjectId, null, new ClassSlotDTO(slot.getId(), "2026-12-09", "teams-new")));
+
+            // then
+            assertThat(slot.getClassDate()).isEqualTo(LocalDate.of(2026, 12, 9));
+            assertThat(slot.getMsTeamsCode()).isEqualTo("teams-new");
+            assertThat(existing.isOneTime()).isFalse();
+            verify(groupClassRepository, never()).save(any(GroupClassEntity.class));
+            verify(groupClassRepository, never()).delete(any(GroupClassEntity.class));
+            assertThat(result.id()).isEqualTo(classId);
+            assertThat(result.slots()).extracting(ClassSlotDTO::date).containsExactly("2026-12-09", "2026-12-14");
+        }
+
+        @Test
+        void shouldNotCheckForConflicts_whenSlotDateStaysTheSame() {
+            // given
+            UUID classId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false, LocalDate.of(2026, 12, 7));
+            ClassSlotEntity slot = slotOn(existing, LocalDate.of(2026, 12, 7));
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+            stubReferenceData();
+            when(groupClassMapper.toDto(existing)).thenAnswer(invocation -> responseDto(existing));
+
+            // when
+            groupClassService.updateGroupClass(classId, updateRequest(
+                    subjectId, null, new ClassSlotDTO(slot.getId(), "2026-12-07", "teams-only")));
+
+            // then
+            verify(classSlotRepository, never()).existsByGroupClassIdAndClassDate(any(), any());
+            assertThat(slot.getMsTeamsCode()).isEqualTo("teams-only");
+        }
+
+        @Test
+        void shouldCreateOneTimeClassWithMovedSlot_whenDataDiffersOnRecurringClass() {
+            // given
+            UUID classId = UUID.randomUUID();
+            UUID otherSubjectId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false,
+                    LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14));
+            ClassSlotEntity slot = slotOn(existing, LocalDate.of(2026, 12, 7));
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+            SubjectEntity otherSubject = stubOtherSubject(otherSubjectId);
+            when(groupClassRepository.save(any(GroupClassEntity.class)))
+                    .thenAnswer(invocation -> invocation.getArgument(0));
+            when(groupClassMapper.toDto(any(GroupClassEntity.class)))
+                    .thenAnswer(invocation -> responseDto(invocation.getArgument(0)));
+
+            // when
+            GroupClassResponseDTO result = groupClassService.updateGroupClass(classId, updateRequest(
+                    otherSubjectId, null, new ClassSlotDTO(slot.getId(), "2026-12-09", "teams-new")));
+
+            // then
+            verify(groupClassRepository).save(groupClassCaptor.capture());
+            GroupClassEntity created = groupClassCaptor.getValue();
+            assertThat(created.isOneTime()).isTrue();
+            assertThat(created.getSubject()).isSameAs(otherSubject);
+            assertThat(created.getSlots()).hasSize(1);
+            assertThat(slotOn(created, LocalDate.of(2026, 12, 9)).getMsTeamsCode()).isEqualTo("teams-new");
+            assertThat(existing.getSubject()).isSameAs(subject);
+            assertThat(slotDates(existing)).containsExactly(LocalDate.of(2026, 12, 14));
+            verify(groupClassRepository, never()).delete(any(GroupClassEntity.class));
+            assertThat(result.oneTime()).isTrue();
+            assertThat(result.slots()).extracting(ClassSlotDTO::date).containsExactly("2026-12-09");
+        }
+
+        @Test
+        void shouldDeleteOldClass_whenItsOnlySlotMovesToNewOneTimeClass() {
+            // given
+            UUID classId = UUID.randomUUID();
+            UUID otherSubjectId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false, LocalDate.of(2026, 12, 7));
+            ClassSlotEntity slot = slotOn(existing, LocalDate.of(2026, 12, 7));
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+            stubOtherSubject(otherSubjectId);
+            when(groupClassRepository.save(any(GroupClassEntity.class)))
+                    .thenAnswer(invocation -> invocation.getArgument(0));
+            when(groupClassMapper.toDto(any(GroupClassEntity.class)))
+                    .thenAnswer(invocation -> responseDto(invocation.getArgument(0)));
+
+            // when
+            groupClassService.updateGroupClass(classId, updateRequest(
+                    otherSubjectId, null, new ClassSlotDTO(slot.getId(), "2026-12-07", null)));
+
+            // then
+            assertThat(existing.getSlots()).isEmpty();
+            verify(groupClassRepository).delete(existing);
+        }
+
+        @Test
+        void shouldEditOneTimeClassInPlace_whenDataDiffers() {
+            // given
+            UUID classId = UUID.randomUUID();
+            UUID otherSubjectId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, true, LocalDate.of(2026, 12, 7));
+            ClassSlotEntity slot = slotOn(existing, LocalDate.of(2026, 12, 7));
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+            SubjectEntity otherSubject = stubOtherSubject(otherSubjectId);
+            when(classSlotRepository.existsByGroupClassIdAndClassDate(classId, LocalDate.of(2026, 12, 8)))
+                    .thenReturn(false);
+            when(groupClassMapper.toDto(existing)).thenAnswer(invocation -> responseDto(existing));
+
+            // when
+            GroupClassResponseDTO result = groupClassService.updateGroupClass(classId, updateRequest(
+                    otherSubjectId, null, new ClassSlotDTO(slot.getId(), "2026-12-08", "teams-new")));
+
+            // then
+            assertThat(existing.getSubject()).isSameAs(otherSubject);
+            assertThat(existing.isOneTime()).isTrue();
+            assertThat(slot.getClassDate()).isEqualTo(LocalDate.of(2026, 12, 8));
+            assertThat(slot.getMsTeamsCode()).isEqualTo("teams-new");
+            verify(groupClassRepository, never()).save(any(GroupClassEntity.class));
+            verify(groupClassRepository, never()).delete(any(GroupClassEntity.class));
+            assertThat(result.id()).isEqualTo(classId);
+        }
+
+        @Test
+        void shouldThrowNotFound_whenSlotIdDoesNotBelongToClass() {
+            // given
+            UUID classId = UUID.randomUUID();
+            UUID unknownSlotId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false, LocalDate.of(2026, 12, 7));
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+            stubReferenceData();
+
+            // when and then
+            assertThatThrownBy(() -> groupClassService.updateGroupClass(classId, updateRequest(
+                    subjectId, null, new ClassSlotDTO(unknownSlotId, "2026-12-09", null))))
+                    .isInstanceOf(ResourceNotFoundException.class)
+                    .hasMessage(ExceptionErrorConstants.CLASS_SLOT_ID_NOT_FOUND.formatted(classId, unknownSlotId));
+        }
+
+        @Test
+        void shouldThrowConflict_whenSlotIsMovedToTakenDate() {
+            // given
+            UUID classId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false,
+                    LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14));
+            ClassSlotEntity slot = slotOn(existing, LocalDate.of(2026, 12, 7));
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+            stubReferenceData();
+            when(classSlotRepository.existsByGroupClassIdAndClassDate(classId, LocalDate.of(2026, 12, 14)))
+                    .thenReturn(true);
+
+            // when and then
+            assertThatThrownBy(() -> groupClassService.updateGroupClass(classId, updateRequest(
+                    subjectId, null, new ClassSlotDTO(slot.getId(), "2026-12-14", null))))
+                    .isInstanceOf(ClassSlotConflictException.class)
+                    .hasMessage(ExceptionErrorConstants.CLASS_SLOT_ALREADY_EXISTS
+                            .formatted(classId, LocalDate.of(2026, 12, 14)));
+
+            assertThat(slot.getClassDate()).isEqualTo(LocalDate.of(2026, 12, 7));
+        }
+
+        @Test
+        void shouldThrowInvalidSchedule_whenSlotDateIsNotARealDate() {
+            // given
+            UUID classId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false, LocalDate.of(2026, 12, 7));
+            ClassSlotEntity slot = slotOn(existing, LocalDate.of(2026, 12, 7));
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+            stubReferenceData();
+
+            // when and then
+            assertThatThrownBy(() -> groupClassService.updateGroupClass(classId, updateRequest(
+                    subjectId, null, new ClassSlotDTO(slot.getId(), "2026-02-31", null))))
+                    .isInstanceOf(InvalidScheduleException.class)
+                    .hasMessage(ExceptionErrorConstants.INVALID_SLOT_DATE.formatted("2026-02-31"));
+        }
     }
 
     // ---------------------------------------------------------------- deleteGroupClass
@@ -754,10 +1220,10 @@ class GroupClassServiceTest {
             LocalDate newDate = LocalDate.of(2026, 12, 24);
             when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
             when(classSlotRepository.existsByGroupClassIdAndClassDate(classId, newDate)).thenReturn(false);
-            when(groupClassMapper.toDtoWithSlots(existing)).thenAnswer(invocation -> withSlotsDto(existing));
+            when(groupClassMapper.toDto(existing)).thenAnswer(invocation -> responseDto(existing));
 
             // when
-            GroupClassWithSlotsResponseDTO result = groupClassService.createClassSlot(
+            GroupClassResponseDTO result = groupClassService.createClassSlot(
                     classId, new CreateClassSlotRequestDTO(newDate, "teams-x"));
 
             // then
@@ -780,7 +1246,7 @@ class GroupClassServiceTest {
             when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
             when(classSlotRepository.existsByGroupClassId(classId)).thenReturn(false);
             when(classSlotRepository.existsByGroupClassIdAndClassDate(classId, newDate)).thenReturn(false);
-            when(groupClassMapper.toDtoWithSlots(existing)).thenAnswer(invocation -> withSlotsDto(existing));
+            when(groupClassMapper.toDto(existing)).thenAnswer(invocation -> responseDto(existing));
 
             // when
             groupClassService.createClassSlot(classId, new CreateClassSlotRequestDTO(newDate, null));
@@ -843,169 +1309,150 @@ class GroupClassServiceTest {
         }
     }
 
-    // ---------------------------------------------------------------- updateClassSlot
-
-    @Nested
-    class UpdateClassSlot {
-
-        @Test
-        void shouldMoveSlotToNewDateAndSetTeamsCode() {
-            // given
-            UUID classId = UUID.randomUUID();
-            GroupClassEntity existing = existingClass(classId, false,
-                    LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14));
-            LocalDate newDate = LocalDate.of(2026, 12, 9);
-            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
-            when(classSlotRepository.existsByGroupClassIdAndClassDate(classId, newDate)).thenReturn(false);
-            when(groupClassMapper.toDtoWithSlots(existing)).thenAnswer(invocation -> withSlotsDto(existing));
-
-            // when
-            GroupClassWithSlotsResponseDTO result = groupClassService.updateClassSlot(
-                    classId, LocalDate.of(2026, 12, 7), new UpdateClassSlotRequestDTO(newDate, "teams-2"));
-
-            // then
-            assertThat(result.slots()).containsExactly(
-                    new ClassSlotDTO("2026-12-09", "teams-2"),
-                    new ClassSlotDTO("2026-12-14", null)
-            );
-        }
-
-        @Test
-        void shouldOnlyChangeTeamsCodeWithoutCheckingForConflicts() {
-            // given
-            UUID classId = UUID.randomUUID();
-            GroupClassEntity existing = existingClass(classId, false, LocalDate.of(2026, 12, 7));
-            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
-            when(groupClassMapper.toDtoWithSlots(existing)).thenAnswer(invocation -> withSlotsDto(existing));
-
-            // when
-            groupClassService.updateClassSlot(
-                    classId, LocalDate.of(2026, 12, 7),
-                    new UpdateClassSlotRequestDTO(LocalDate.of(2026, 12, 7), "teams-1"));
-
-            // then
-            verify(classSlotRepository, never()).existsByGroupClassIdAndClassDate(any(), any());
-            assertThat(existing.getSlots().iterator().next().getMsTeamsCode()).isEqualTo("teams-1");
-        }
-
-        @Test
-        void shouldClearTeamsCodeWhenNullIsSent() {
-            // given
-            UUID classId = UUID.randomUUID();
-            GroupClassEntity existing = existingClass(classId, false, LocalDate.of(2026, 12, 7));
-            existing.getSlots().iterator().next().setMsTeamsCode("old");
-            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
-            when(groupClassMapper.toDtoWithSlots(existing)).thenAnswer(invocation -> withSlotsDto(existing));
-
-            // when
-            groupClassService.updateClassSlot(
-                    classId, LocalDate.of(2026, 12, 7),
-                    new UpdateClassSlotRequestDTO(LocalDate.of(2026, 12, 7), null));
-
-            // then
-            assertThat(existing.getSlots().iterator().next().getMsTeamsCode()).isNull();
-        }
-
-        @Test
-        void shouldRejectMovingOntoAnExistingDateAndKeepTheSlotUnchanged() {
-            // given
-            UUID classId = UUID.randomUUID();
-            GroupClassEntity existing = existingClass(classId, false,
-                    LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14));
-            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
-            when(classSlotRepository.existsByGroupClassIdAndClassDate(classId, LocalDate.of(2026, 12, 14)))
-                    .thenReturn(true);
-
-            // when and then
-            assertThatThrownBy(() -> groupClassService.updateClassSlot(
-                    classId, LocalDate.of(2026, 12, 7),
-                    new UpdateClassSlotRequestDTO(LocalDate.of(2026, 12, 14), "x")))
-                    .isInstanceOf(ClassSlotConflictException.class)
-                    .hasMessage(ExceptionErrorConstants.CLASS_SLOT_ALREADY_EXISTS
-                            .formatted(classId, LocalDate.of(2026, 12, 14)));
-
-            assertThat(slotDates(existing)).containsExactly(LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14));
-            assertThat(existing.getSlots()).allSatisfy(slot -> assertThat(slot.getMsTeamsCode()).isNull());
-        }
-
-        @Test
-        void shouldThrowWhenSlotDoesNotExist() {
-            // given
-            UUID classId = UUID.randomUUID();
-            GroupClassEntity existing = existingClass(classId, false, LocalDate.of(2026, 12, 7));
-            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
-
-            // when and then
-            assertThatThrownBy(() -> groupClassService.updateClassSlot(
-                    classId, LocalDate.of(2027, 1, 1),
-                    new UpdateClassSlotRequestDTO(LocalDate.of(2027, 1, 2), null)))
-                    .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessage(ExceptionErrorConstants.CLASS_SLOT_NOT_FOUND
-                            .formatted(classId, LocalDate.of(2027, 1, 1)));
-        }
-
-        @Test
-        void shouldThrowWhenClassDoesNotExist() {
-            // given
-            UUID classId = UUID.randomUUID();
-            when(groupClassRepository.findById(classId)).thenReturn(Optional.empty());
-
-            // when and then
-            assertThatThrownBy(() -> groupClassService.updateClassSlot(
-                    classId, LocalDate.of(2026, 12, 7),
-                    new UpdateClassSlotRequestDTO(LocalDate.of(2026, 12, 8), null)))
-                    .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessage(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND.formatted(classId));
-        }
-    }
-
     // ---------------------------------------------------------------- deleteClassSlot
 
     @Nested
     class DeleteClassSlot {
 
         @Test
-        void shouldRemoveOnlyTheSlotOnTheGivenDate() {
+        void shouldRemoveOnlyTheSlotWithTheGivenIdAndReturnTheClass() {
             // given
             UUID classId = UUID.randomUUID();
-            GroupClassEntity existing = existingClass(classId, false,
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false,
                     LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 21));
-            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
-            when(groupClassMapper.toDtoWithSlots(existing)).thenAnswer(invocation -> withSlotsDto(existing));
+            ClassSlotEntity slot = slotOn(existing, LocalDate.of(2026, 12, 14));
+            when(classSlotRepository.findById(slot.getId())).thenReturn(Optional.of(slot));
+            when(groupClassMapper.toDto(existing)).thenAnswer(invocation -> responseDto(existing));
 
             // when
-            GroupClassWithSlotsResponseDTO result = groupClassService.deleteClassSlot(
-                    classId, LocalDate.of(2026, 12, 14));
+            Optional<GroupClassResponseDTO> result = groupClassService.deleteClassSlot(slot.getId());
 
             // then
             assertThat(slotDates(existing)).containsExactly(LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 21));
-            assertThat(result.slots()).extracting(ClassSlotDTO::date).containsExactly("2026-12-07", "2026-12-21");
+            assertThat(result).isPresent();
+            assertThat(result.get().id()).isEqualTo(classId);
+            assertThat(result.get().slots()).extracting(ClassSlotDTO::date).containsExactly("2026-12-07", "2026-12-21");
+            verify(groupClassRepository, never()).delete(any(GroupClassEntity.class));
+        }
+
+        @Test
+        void shouldDeleteTheClassAndReturnNothing_whenTheLastSlotIsRemoved() {
+            // given
+            UUID classId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false, LocalDate.of(2026, 12, 7));
+            ClassSlotEntity slot = slotOn(existing, LocalDate.of(2026, 12, 7));
+            when(classSlotRepository.findById(slot.getId())).thenReturn(Optional.of(slot));
+
+            // when
+            Optional<GroupClassResponseDTO> result = groupClassService.deleteClassSlot(slot.getId());
+
+            // then
+            assertThat(result).isEmpty();
+            assertThat(existing.getSlots()).isEmpty();
+            verify(groupClassRepository).delete(existing);
+            verifyNoInteractions(groupClassMapper);
         }
 
         @Test
         void shouldThrowWhenSlotDoesNotExist() {
             // given
-            UUID classId = UUID.randomUUID();
-            GroupClassEntity existing = existingClass(classId, false, LocalDate.of(2026, 12, 7));
-            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+            UUID slotId = UUID.randomUUID();
+            when(classSlotRepository.findById(slotId)).thenReturn(Optional.empty());
 
             // when and then
-            assertThatThrownBy(() -> groupClassService.deleteClassSlot(classId, LocalDate.of(2027, 1, 1)))
+            assertThatThrownBy(() -> groupClassService.deleteClassSlot(slotId))
                     .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessage(ExceptionErrorConstants.CLASS_SLOT_NOT_FOUND
-                            .formatted(classId, LocalDate.of(2027, 1, 1)));
+                    .hasMessage(ExceptionErrorConstants.SLOT_NOT_FOUND.formatted(slotId));
 
-            assertThat(existing.getSlots()).hasSize(1);
+            verify(groupClassRepository, never()).delete(any(GroupClassEntity.class));
+        }
+    }
+
+    // ---------------------------------------------------------------- deleteClassSlotsFromDate
+
+    @Nested
+    class DeleteClassSlotsFromDate {
+
+        @Test
+        void shouldRemoveSlotsOnOrAfterTheDateAndKeepEarlierOnes() {
+            // given
+            UUID classId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false,
+                    LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 21));
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+            when(groupClassMapper.toDto(existing)).thenAnswer(invocation -> responseDto(existing));
+
+            // when
+            Optional<GroupClassResponseDTO> result = groupClassService.deleteClassSlotsFromDate(
+                    classId, LocalDate.of(2026, 12, 14));
+
+            // then
+            assertThat(slotDates(existing)).containsExactly(LocalDate.of(2026, 12, 7));
+            assertThat(result).isPresent();
+            assertThat(result.get().id()).isEqualTo(classId);
+            assertThat(result.get().slots()).extracting(ClassSlotDTO::date).containsExactly("2026-12-07");
+            verify(groupClassRepository, never()).delete(any(GroupClassEntity.class));
         }
 
         @Test
-        void shouldThrowWhenClassDoesNotExist() {
+        void shouldTreatTheDateAsInclusive() {
+            // given
+            UUID classId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false,
+                    LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14));
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+            when(groupClassMapper.toDto(existing)).thenAnswer(invocation -> responseDto(existing));
+
+            // when
+            groupClassService.deleteClassSlotsFromDate(classId, LocalDate.of(2026, 12, 14));
+
+            // then
+            assertThat(slotDates(existing)).containsExactly(LocalDate.of(2026, 12, 7));
+        }
+
+        @Test
+        void shouldDeleteTheClassAndReturnNothing_whenAllSlotsAreRemoved() {
+            // given
+            UUID classId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false,
+                    LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14));
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+
+            // when
+            Optional<GroupClassResponseDTO> result = groupClassService.deleteClassSlotsFromDate(
+                    classId, LocalDate.of(2026, 12, 7));
+
+            // then
+            assertThat(result).isEmpty();
+            assertThat(existing.getSlots()).isEmpty();
+            verify(groupClassRepository).delete(existing);
+            verifyNoInteractions(groupClassMapper);
+        }
+
+        @Test
+        void shouldThrowNotFound_whenNoSlotsAreOnOrAfterTheDate() {
+            // given
+            UUID classId = UUID.randomUUID();
+            GroupClassEntity existing = existingClassWithSlotIds(classId, false, LocalDate.of(2026, 12, 7));
+            when(groupClassRepository.findById(classId)).thenReturn(Optional.of(existing));
+
+            // when and then
+            assertThatThrownBy(() -> groupClassService.deleteClassSlotsFromDate(classId, LocalDate.of(2027, 1, 1)))
+                    .isInstanceOf(ResourceNotFoundException.class)
+                    .hasMessage(ExceptionErrorConstants.NO_SLOTS_FROM_DATE.formatted(classId, LocalDate.of(2027, 1, 1)));
+
+            assertThat(existing.getSlots()).hasSize(1);
+            verify(groupClassRepository, never()).delete(any(GroupClassEntity.class));
+        }
+
+        @Test
+        void shouldThrowNotFound_whenClassDoesNotExist() {
             // given
             UUID classId = UUID.randomUUID();
             when(groupClassRepository.findById(classId)).thenReturn(Optional.empty());
 
             // when and then
-            assertThatThrownBy(() -> groupClassService.deleteClassSlot(classId, LocalDate.of(2026, 12, 7)))
+            assertThatThrownBy(() -> groupClassService.deleteClassSlotsFromDate(classId, LocalDate.of(2026, 12, 7)))
                     .isInstanceOf(ResourceNotFoundException.class)
                     .hasMessage(ExceptionErrorConstants.GROUP_CLASS_NOT_FOUND.formatted(classId));
         }
@@ -1030,9 +1477,65 @@ class GroupClassServiceTest {
     }
 
     private UpdateGroupClassRequestDTO updateRequest(LocalTime start, LocalTime end) {
-        return new UpdateGroupClassRequestDTO(subjectId, roomId, Set.of(groupId), Set.of(lecturerId), start, end);
+        return new UpdateGroupClassRequestDTO(
+                subjectId, roomId, Set.of(groupId), Set.of(lecturerId), start, end, null, null);
     }
 
+    private UpdateGroupClassRequestDTO updateRequest(UUID requestedSubjectId, LocalDate dateFrom, ClassSlotDTO slot) {
+        return new UpdateGroupClassRequestDTO(
+                requestedSubjectId, roomId, Set.of(groupId), Set.of(lecturerId), START, END, dateFrom, slot);
+    }
+
+    /**
+     * Gives the shared reference entities the ids used by the requests, so that "same data" can be detected.
+     */
+    private void identifyReferenceData() {
+        subject.setId(subjectId);
+        room.setId(roomId);
+        groups.iterator().next().setId(groupId);
+        lecturers.iterator().next().setId(lecturerId);
+    }
+
+    private SubjectEntity stubOtherSubject(UUID otherSubjectId) {
+        SubjectEntity otherSubject = new SubjectEntity();
+        otherSubject.setId(otherSubjectId);
+        when(subjectService.getById(otherSubjectId)).thenReturn(otherSubject);
+        when(roomService.getById(roomId)).thenReturn(room);
+        when(academicGroupService.getAllByIds(Set.of(groupId))).thenReturn(groups);
+        when(userService.getLecturersByIds(Set.of(lecturerId))).thenReturn(lecturers);
+        return otherSubject;
+    }
+
+    private GroupClassEntity existingClassWithSlotIds(UUID id, boolean oneTime, LocalDate... dates) {
+        GroupClassEntity groupClass = existingClass(id, oneTime, dates);
+        groupClass.getSlots().forEach(slot -> slot.setId(UUID.randomUUID()));
+        return groupClass;
+    }
+
+    private ClassSlotEntity slotOn(GroupClassEntity groupClass, LocalDate date) {
+        return groupClass.getSlots().stream()
+                .filter(slot -> slot.getClassDate().equals(date))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    /**
+     * Stand-in for the real mapper: the class fields and its slots sorted by date.
+     */
+    private GroupClassResponseDTO responseDto(GroupClassEntity groupClass) {
+        return new GroupClassResponseDTO(
+                groupClass.getId(), 0, 0, "Subject", "SUB", "lecture", groupClass.isOneTime(),
+                Set.of(), Set.of(), "Building", "Room",
+                groupClass.getStartTime().toString(),
+                groupClass.getEndTime().toString(),
+                90,
+                groupClass.getSlots().stream()
+                        .sorted(Comparator.comparing(ClassSlotEntity::getClassDate))
+                        .map(slot -> new ClassSlotDTO(
+                                slot.getId(), slot.getClassDate().toString(), slot.getMsTeamsCode()))
+                        .toList()
+        );
+    }
     private GroupClassEntity existingClass(UUID id, boolean oneTime, LocalDate... dates) {
         GroupClassEntity groupClass = new GroupClassEntity();
         groupClass.setId(id);
@@ -1069,28 +1572,10 @@ class GroupClassServiceTest {
     /**
      * Stand-in for the real mapper: earliest slot date as classDate and sorted slots.
      */
-    private GroupClassWithSlotsResponseDTO withSlotsDto(GroupClassEntity groupClass) {
-        List<ClassSlotEntity> sortedSlots = groupClass.getSlots().stream()
-                .sorted(Comparator.comparing(ClassSlotEntity::getClassDate))
-                .toList();
-        String classDate = sortedSlots.isEmpty() ? null : sortedSlots.get(0).getClassDate().toString();
-
-        return new GroupClassWithSlotsResponseDTO(
-                0, 0, "Subject", "SUB", "lecture", Set.of(), Set.of(), "Building", "Room",
-                classDate,
-                groupClass.getStartTime().toString(),
-                groupClass.getEndTime().toString(),
-                sortedSlots.stream()
-                        .map(slot -> new ClassSlotDTO(slot.getClassDate().toString(), slot.getMsTeamsCode()))
-                        .toList()
-        );
-    }
-
-    private GroupClassResponseDTO dailyDto() {
-        return new GroupClassResponseDTO(
-                1, 1, "English B22", "ENG", "language course",
-                Set.of("WIs I.1"), Set.of("Kowalski Jan"),
-                "Main Campus", "Aula A", "2026-10-03", "08:15", "09:45", 90, "teams-123"
+    private GroupClassEntryResponseDTO entryDto() {
+        return new GroupClassEntryResponseDTO(
+                UUID.randomUUID(), UUID.randomUUID(), "08:15", "09:45", "English B22", "ENG",
+                "language course", false, "Aula A", "Main Campus", Set.of("Kowalski Jan")
         );
     }
 }

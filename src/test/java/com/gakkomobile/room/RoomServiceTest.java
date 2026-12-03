@@ -2,12 +2,16 @@ package com.gakkomobile.room;
 
 import com.gakkomobile.exception.ExceptionErrorConstants;
 import com.gakkomobile.exception.ResourceNotFoundException;
-import com.gakkomobile.room.dto.RoomIdentifiersResponseDTO;
+import com.gakkomobile.room.dto.RoomEntryResponseDTO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Optional;
@@ -15,6 +19,9 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -54,30 +61,55 @@ class RoomServiceTest {
     }
 
     @Test
-    void getRoomIdentifiersByBuildingId_shouldMapRoomsInRepositoryOrder() {
+    void searchRooms_shouldMapRoomsOfBuildingInRepositoryOrder() {
         // given
         UUID buildingId = UUID.randomUUID();
+        Pageable pageable = PageRequest.of(0, 20);
         RoomEntity first = new RoomEntity();
         RoomEntity second = new RoomEntity();
-        RoomIdentifiersResponseDTO firstDto = new RoomIdentifiersResponseDTO(UUID.randomUUID(), "Main", "A1");
-        RoomIdentifiersResponseDTO secondDto = new RoomIdentifiersResponseDTO(UUID.randomUUID(), "Main", "A2");
+        RoomEntryResponseDTO firstDto = new RoomEntryResponseDTO(UUID.randomUUID(), "Main", "A1");
+        RoomEntryResponseDTO secondDto = new RoomEntryResponseDTO(UUID.randomUUID(), "Main", "A2");
 
-        when(roomRepository.findAllByBuildingIdOrderByNameAsc(buildingId)).thenReturn(List.of(first, second));
+        when(roomRepository.findAllByBuildingId(buildingId, pageable))
+                .thenReturn(new PageImpl<>(List.of(first, second)));
         when(roomMapper.toDto(first)).thenReturn(firstDto);
         when(roomMapper.toDto(second)).thenReturn(secondDto);
 
         // when and then
-        assertThat(roomService.getRoomIdentifiersByBuildingId(buildingId)).containsExactly(firstDto, secondDto);
+        assertThat(roomService.searchRooms(buildingId, pageable).getContent())
+                .containsExactly(firstDto, secondDto);
     }
 
     @Test
-    void getRoomIdentifiersByBuildingId_shouldReturnEmptyList_whenBuildingHasNoRooms() {
+    void searchRooms_shouldReturnEmptyPage_whenBuildingHasNoRooms() {
         // given
         UUID buildingId = UUID.randomUUID();
-        when(roomRepository.findAllByBuildingIdOrderByNameAsc(buildingId)).thenReturn(List.of());
+        Pageable pageable = PageRequest.of(0, 20);
+        when(roomRepository.findAllByBuildingId(buildingId, pageable)).thenReturn(Page.empty(pageable));
 
         // when and then
-        assertThat(roomService.getRoomIdentifiersByBuildingId(buildingId)).isEmpty();
+        assertThat(roomService.searchRooms(buildingId, pageable)).isEmpty();
         verifyNoInteractions(roomMapper);
+    }
+
+    @Test
+    void searchRooms_shouldReturnRoomsOfAllBuildings_whenBuildingIdIsNotProvided() {
+        // given
+        Pageable pageable = PageRequest.of(0, 20);
+        RoomEntity first = new RoomEntity();
+        RoomEntity second = new RoomEntity();
+        RoomEntryResponseDTO firstDto = new RoomEntryResponseDTO(UUID.randomUUID(), "Library", "Lab 1");
+        RoomEntryResponseDTO secondDto = new RoomEntryResponseDTO(UUID.randomUUID(), "Main", "Aula A");
+
+        when(roomRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(first, second)));
+        when(roomMapper.toDto(first)).thenReturn(firstDto);
+        when(roomMapper.toDto(second)).thenReturn(secondDto);
+
+        // when
+        Page<RoomEntryResponseDTO> result = roomService.searchRooms(null, pageable);
+
+        // then
+        assertThat(result.getContent()).containsExactly(firstDto, secondDto);
+        verify(roomRepository, never()).findAllByBuildingId(any(), any());
     }
 }

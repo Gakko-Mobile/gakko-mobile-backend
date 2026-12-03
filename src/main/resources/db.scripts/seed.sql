@@ -57,17 +57,18 @@ VALUES
      '2026-09-01 10:00:00+02');
 
 -- 4. ACADEMIC GROUPS (10 records: 5 for CS, 5 for Graphic Design)
-INSERT INTO academic_groups (id, name, academic_year, studies_id)
-VALUES ('019ff6f0-0000-7000-8000-000000000041', 'WIs I.1', '2026/2027','019ff6f0-0000-7000-8000-000000000011'),
-       ('019ff6f0-0000-7000-8000-000000000042', 'WIs I.2', '2026/2027', '019ff6f0-0000-7000-8000-000000000011'),
-       ('019ff6f0-0000-7000-8000-000000000043', 'WIs I.3', '2026/2027', '019ff6f0-0000-7000-8000-000000000011'),
-       ('019ff6f0-0000-7000-8000-000000000044', 'WIs II.1', '2026/2027', '019ff6f0-0000-7000-8000-000000000011'),
-       ('019ff6f0-0000-7000-8000-000000000045', 'WIs II.2', '2026/2027', '019ff6f0-0000-7000-8000-000000000011'),
-       ('019ff6f0-0000-7000-8000-000000000046', 'SNM I.1', '2026/2027', '019ff6f0-0000-7000-8000-000000000012'),
-       ('019ff6f0-0000-7000-8000-000000000047', 'SNM I.2', '2026/2027', '019ff6f0-0000-7000-8000-000000000012'),
-       ('019ff6f0-0000-7000-8000-000000000048', 'SNM I.3', '2026/2027', '019ff6f0-0000-7000-8000-000000000012'),
-       ('019ff6f0-0000-7000-8000-000000000049', 'SNM II.1', '2026/2027', '019ff6f0-0000-7000-8000-000000000012'),
-       ('019ff6f0-0000-7000-8000-00000000004a', 'SNM II.2', '2026/2027', '019ff6f0-0000-7000-8000-000000000012');
+-- Semesters (Semester 1..7, ids ...e1 to ...e7) are created by the V17 migration.
+INSERT INTO academic_groups (id, name, academic_year, studies_id, semester_id)
+VALUES ('019ff6f0-0000-7000-8000-000000000041', 'WIs I.1', '2026/2027', '019ff6f0-0000-7000-8000-000000000011', '019ff6f0-0000-7000-8000-0000000000e1'),
+       ('019ff6f0-0000-7000-8000-000000000042', 'WIs I.2', '2026/2027', '019ff6f0-0000-7000-8000-000000000011', '019ff6f0-0000-7000-8000-0000000000e1'),
+       ('019ff6f0-0000-7000-8000-000000000043', 'WIs I.3', '2026/2027', '019ff6f0-0000-7000-8000-000000000011', '019ff6f0-0000-7000-8000-0000000000e1'),
+       ('019ff6f0-0000-7000-8000-000000000044', 'WIs II.1', '2026/2027', '019ff6f0-0000-7000-8000-000000000011', '019ff6f0-0000-7000-8000-0000000000e3'),
+       ('019ff6f0-0000-7000-8000-000000000045', 'WIs II.2', '2026/2027', '019ff6f0-0000-7000-8000-000000000011', '019ff6f0-0000-7000-8000-0000000000e3'),
+       ('019ff6f0-0000-7000-8000-000000000046', 'SNM I.1', '2026/2027', '019ff6f0-0000-7000-8000-000000000012', '019ff6f0-0000-7000-8000-0000000000e1'),
+       ('019ff6f0-0000-7000-8000-000000000047', 'SNM I.2', '2026/2027', '019ff6f0-0000-7000-8000-000000000012', '019ff6f0-0000-7000-8000-0000000000e2'),
+       ('019ff6f0-0000-7000-8000-000000000048', 'SNM I.3', '2026/2027', '019ff6f0-0000-7000-8000-000000000012', '019ff6f0-0000-7000-8000-0000000000e2'),
+       ('019ff6f0-0000-7000-8000-000000000049', 'SNM II.1', '2026/2027', '019ff6f0-0000-7000-8000-000000000012', '019ff6f0-0000-7000-8000-0000000000e4'),
+       ('019ff6f0-0000-7000-8000-00000000004a', 'SNM II.2', '2026/2027', '019ff6f0-0000-7000-8000-000000000012', '019ff6f0-0000-7000-8000-0000000000e4');
 
 -- 5. USER GROUPS (students only. Danisa gets ITN status in one). Lecturers are linked to classes directly (see 9b).
 INSERT INTO user_groups (user_id, group_id, is_itn)
@@ -96,24 +97,24 @@ VALUES ('019ff6f0-0000-7000-8000-000000000051', 'Aula A', '019ff6f0-0000-7000-80
        ('019ff6f0-0000-7000-8000-00000000005a', 'Seminar Room', '019ff6f0-0000-7000-8000-000000000022');
 
 -- 7. SUBJECTS (10 records)
-INSERT INTO subjects (id, code, name, type, ects_points)
-VALUES ('019ff6f0-0000-7000-8000-000000000061', 'PRG', 'Advanced Java Programming', 'LECTURE', 5),
-       ('019ff6f0-0000-7000-8000-000000000062', 'WEB', 'React & TypeScript Frontend', 'TUTORIAL', 6),
-       ('019ff6f0-0000-7000-8000-000000000063', 'DB', 'Database Systems', 'LECTURE', 5),
-       ('019ff6f0-0000-7000-8000-000000000064', 'ALG', 'Algorithms & Data Structures', 'TUTORIAL', 6),
-       ('019ff6f0-0000-7000-8000-000000000065', 'SEC', 'Cybersecurity Basics', 'LECTURE', 4),
-       ('019ff6f0-0000-7000-8000-000000000066', 'UIX', 'UI/UX Design Principles', 'LECTURE', 4),
-       ('019ff6f0-0000-7000-8000-000000000067', 'TYP', 'Typography in Digital Media', 'TUTORIAL', 5),
-       ('019ff6f0-0000-7000-8000-000000000068', '3DM', '3D Modeling with Blender', 'TUTORIAL', 6),
-       ('019ff6f0-0000-7000-8000-000000000069', 'ENG', 'English B22', 'LANGUAGE_COURSE', 3),
-       ('019ff6f0-0000-7000-8000-00000000006a', 'DIP', 'Diploma Seminar', 'DIPLOMA_PROJECT', 10);
+INSERT INTO subjects (id, code, name, type)
+VALUES ('019ff6f0-0000-7000-8000-000000000061', 'PRG', 'Advanced Java Programming', 'LECTURE'),
+       ('019ff6f0-0000-7000-8000-000000000062', 'WEB', 'React & TypeScript Frontend', 'TUTORIAL'),
+       ('019ff6f0-0000-7000-8000-000000000063', 'DB', 'Database Systems', 'LECTURE'),
+       ('019ff6f0-0000-7000-8000-000000000064', 'ALG', 'Algorithms & Data Structures', 'TUTORIAL'),
+       ('019ff6f0-0000-7000-8000-000000000065', 'SEC', 'Cybersecurity Basics', 'LECTURE'),
+       ('019ff6f0-0000-7000-8000-000000000066', 'UIX', 'UI/UX Design Principles', 'LECTURE'),
+       ('019ff6f0-0000-7000-8000-000000000067', 'TYP', 'Typography in Digital Media', 'TUTORIAL'),
+       ('019ff6f0-0000-7000-8000-000000000068', '3DM', '3D Modeling with Blender', 'TUTORIAL'),
+       ('019ff6f0-0000-7000-8000-000000000069', 'ENG', 'English B22', 'LANGUAGE_COURSE'),
+       ('019ff6f0-0000-7000-8000-00000000006a', 'DIP', 'Diploma Seminar', 'DIPLOMA_PROJECT');
 
 -- 8. GROUP CLASSES (10 records scheduled for today/tomorrow)
 -- The 10 classes below are one-time classes (is_one_time = true), each with exactly one slot.
 -- The last class (...7b) is a recurring class with a slot on every Monday in October 2026.
 INSERT INTO group_classes (id, subject_id, room_id, start_time, end_time, is_one_time)
 VALUES
-    -- Classes for October 3, 2026 (For testing the getDailySchedule method)
+    -- Classes for October 3, 2026 (For testing the group class slot search)
     ('019ff6f0-0000-7000-8000-000000000071', '019ff6f0-0000-7000-8000-000000000061',
      '019ff6f0-0000-7000-8000-000000000051', '08:15', '09:45', true),
     ('019ff6f0-0000-7000-8000-000000000072', '019ff6f0-0000-7000-8000-000000000062',
