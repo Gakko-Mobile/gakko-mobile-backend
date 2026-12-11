@@ -47,7 +47,7 @@ class SubjectEntryIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldReturnIdCodeNameAndType() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("name-or-code-search", "algo").build())
+                .uri(uri -> uri.path(URI).queryParam("nameOrCodeSearch", "algo").build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -64,7 +64,7 @@ class SubjectEntryIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldSearchByName() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("name-or-code-search", "JAVA").build())
+                .uri(uri -> uri.path(URI).queryParam("nameOrCodeSearch", "JAVA").build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -77,7 +77,7 @@ class SubjectEntryIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldSearchByCode() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("name-or-code-search", "baz").build())
+                .uri(uri -> uri.path(URI).queryParam("nameOrCodeSearch", "baz").build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -91,7 +91,7 @@ class SubjectEntryIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldSearchByNameOrCode() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("name-or-code-search", "pr").build())
+                .uri(uri -> uri.path(URI).queryParam("nameOrCodeSearch", "pr").build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -137,7 +137,7 @@ class SubjectEntryIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldReturnEmptyPage_whenNothingMatches() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("name-or-code-search", "zzz").build())
+                .uri(uri -> uri.path(URI).queryParam("nameOrCodeSearch", "zzz").build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()

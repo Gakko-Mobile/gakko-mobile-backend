@@ -31,7 +31,7 @@ class RoomEntryIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldReturnRoomsOfTheBuildingSortedByName() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("building-id", mainBuildingId).build())
+                .uri(uri -> uri.path(URI).queryParam("buildingId", mainBuildingId).build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -48,7 +48,7 @@ class RoomEntryIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldNotReturnRoomsOfOtherBuildings() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("building-id", annexBuildingId).build())
+                .uri(uri -> uri.path(URI).queryParam("buildingId", annexBuildingId).build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -65,7 +65,7 @@ class RoomEntryIntegrationTest extends ScheduleDataIntegrationTest {
 
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("building-id", emptyBuildingId).build())
+                .uri(uri -> uri.path(URI).queryParam("buildingId", emptyBuildingId).build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -77,7 +77,7 @@ class RoomEntryIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldReturnEmptyList_whenBuildingDoesNotExist() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("building-id", UUID.randomUUID()).build())
+                .uri(uri -> uri.path(URI).queryParam("buildingId", UUID.randomUUID()).build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -107,7 +107,7 @@ class RoomEntryIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldReturnBadRequest_whenBuildingIdIsMalformed() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("building-id", "not-a-uuid").build())
+                .uri(uri -> uri.path(URI).queryParam("buildingId", "not-a-uuid").build())
                 .exchange()
                 .expectStatus().isBadRequest();
     }
@@ -117,7 +117,7 @@ class RoomEntryIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldReturnForbidden_whenUnauthenticated() {
         // when and then
         anonymousClient.get()
-                .uri(uri -> uri.path(URI).queryParam("building-id", mainBuildingId).build())
+                .uri(uri -> uri.path(URI).queryParam("buildingId", mainBuildingId).build())
                 .exchange()
                 .expectStatus().isForbidden();
     }

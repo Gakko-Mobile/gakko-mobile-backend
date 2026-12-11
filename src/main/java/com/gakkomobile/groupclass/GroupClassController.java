@@ -40,16 +40,16 @@ public class GroupClassController {
     @GetMapping("/slots")
     @PreAuthorize("hasAnyRole('STUDENT', 'EMPLOYEE', 'ADMIN', 'LECTURER')")
     public ResponseEntity<Page<GroupClassEntryResponseDTO>> searchGroupClasses(
-            @RequestParam(name = "start-date", required = false)
+            @RequestParam(name = "startDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam(name = "end-date", required = false)
+            @RequestParam(name = "endDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
-            @RequestParam(name = "building-id", required = false) UUID buildingId,
-            @RequestParam(name = "study-id", required = false) UUID studyId,
-            @RequestParam(name = "semester-id", required = false) UUID semesterId,
-            @RequestParam(name = "group-ids", required = false) Set<UUID> groupIds,
-            @RequestParam(name = "class-types", required = false) Set<SubjectType> classTypes,
-            @RequestParam(name = "user-email", required = false) String userEmail,
+            @RequestParam(name = "buildingId", required = false) UUID buildingId,
+            @RequestParam(name = "studyId", required = false) UUID studyId,
+            @RequestParam(name = "semesterId", required = false) UUID semesterId,
+            @RequestParam(name = "groupIds", required = false) Set<UUID> groupIds,
+            @RequestParam(name = "classTypes", required = false) Set<SubjectType> classTypes,
+            @RequestParam(name = "userEmail", required = false) String userEmail,
             @PageableDefault(size = 20) Pageable pageable
     ) {
         GroupClassSearchCriteria criteria = new GroupClassSearchCriteria(

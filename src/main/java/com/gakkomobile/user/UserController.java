@@ -27,7 +27,7 @@ public class UserController {
     @PreAuthorize("hasAnyRole('STUDENT', 'EMPLOYEE', 'ADMIN', 'LECTURER')")
     public ResponseEntity<Page<UserEntryResponseDTO>> searchUsers(
             @AuthenticationPrincipal UserEntity user,
-            @RequestParam(name = "name-or-index-search", required = false) String nameIndexSearch,
+            @RequestParam(name = "nameOrIndexSearch", required = false) String nameIndexSearch,
             @RequestParam(name = "role", required = false) Role selectedRole,
             @PageableDefault(size = 20, sort = {"lastName", "firstName"}) Pageable pageable
     ) {

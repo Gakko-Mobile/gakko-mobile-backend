@@ -19,7 +19,7 @@ public class SubjectController {
 
     @GetMapping
     public ResponseEntity<Page<SubjectResponseDTO>> searchSubjects(
-            @RequestParam(name = "name-or-code-search", required = false) String nameOrCodeSearch,
+            @RequestParam(name = "nameOrCodeSearch", required = false) String nameOrCodeSearch,
             @PageableDefault(size = 20, sort = "name") Pageable pageable
     ) {
         return ResponseEntity.ok(subjectService.searchSubjects(nameOrCodeSearch, pageable));

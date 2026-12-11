@@ -21,7 +21,7 @@ public class RoomController {
 
     @GetMapping
     public ResponseEntity<Page<RoomEntryResponseDTO>> searchRooms(
-            @RequestParam(name = "building-id", required = false) UUID buildingId,
+            @RequestParam(name = "buildingId", required = false) UUID buildingId,
             @PageableDefault(size = 20, sort = {"building.name", "name"}) Pageable pageable
     ) {
         return ResponseEntity.ok(roomService.searchRooms(buildingId, pageable));

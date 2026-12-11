@@ -23,9 +23,9 @@ public class AcademicGroupController {
     @GetMapping
     @PreAuthorize("hasAnyRole('STUDENT', 'EMPLOYEE', 'ADMIN', 'LECTURER')")
     public ResponseEntity<Page<AcademicGroupEntryResponseDTO>> searchGroups(
-            @RequestParam(name = "studies-id", required = false) UUID studiesId,
-            @RequestParam(name = "academic-year", required = false) String academicYear,
-            @RequestParam(name = "semester-id", required = false) UUID semesterId,
+            @RequestParam(name = "studiesId", required = false) UUID studiesId,
+            @RequestParam(name = "academicYear", required = false) String academicYear,
+            @RequestParam(name = "semesterId", required = false) UUID semesterId,
             @PageableDefault(size = 20, sort = "name") Pageable pageable
     ) {
         return ResponseEntity.ok(academicGroupService.searchGroups(

@@ -60,9 +60,9 @@ class AcademicGroupEntryIntegrationTest extends ScheduleDataIntegrationTest {
         // when and then
         authenticatedClient.get()
                 .uri(uri -> uri.path(URI)
-                        .queryParam("studies-id", computerScienceId)
-                        .queryParam("academic-year", "2026/2027")
-                        .queryParam("semester-id", semesterOneId)
+                        .queryParam("studiesId", computerScienceId)
+                        .queryParam("academicYear", "2026/2027")
+                        .queryParam("semesterId", semesterOneId)
                         .build())
                 .exchange()
                 .expectStatus().isOk()
@@ -81,7 +81,7 @@ class AcademicGroupEntryIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldFilterByStudies() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("studies-id", graphicsId).build())
+                .uri(uri -> uri.path(URI).queryParam("studiesId", graphicsId).build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -89,7 +89,7 @@ class AcademicGroupEntryIntegrationTest extends ScheduleDataIntegrationTest {
                 .jsonPath("$.content[0].name").isEqualTo("SNM I.1");
 
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("studies-id", computerScienceId).build())
+                .uri(uri -> uri.path(URI).queryParam("studiesId", computerScienceId).build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -101,7 +101,7 @@ class AcademicGroupEntryIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldFilterByAcademicYear() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("academic-year", "2025/2026").build())
+                .uri(uri -> uri.path(URI).queryParam("academicYear", "2025/2026").build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -114,7 +114,7 @@ class AcademicGroupEntryIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldFilterBySemester() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("semester-id", semesterTwoId).build())
+                .uri(uri -> uri.path(URI).queryParam("semesterId", semesterTwoId).build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -123,7 +123,7 @@ class AcademicGroupEntryIntegrationTest extends ScheduleDataIntegrationTest {
                 .jsonPath("$.content[0].semesterName").isEqualTo("Semester 2");
 
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("semester-id", semesterOneId).build())
+                .uri(uri -> uri.path(URI).queryParam("semesterId", semesterOneId).build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -136,8 +136,8 @@ class AcademicGroupEntryIntegrationTest extends ScheduleDataIntegrationTest {
         // when and then
         authenticatedClient.get()
                 .uri(uri -> uri.path(URI)
-                        .queryParam("studies-id", computerScienceId)
-                        .queryParam("semester-id", semesterOneId)
+                        .queryParam("studiesId", computerScienceId)
+                        .queryParam("semesterId", semesterOneId)
                         .build())
                 .exchange()
                 .expectStatus().isOk()
@@ -160,9 +160,9 @@ class AcademicGroupEntryIntegrationTest extends ScheduleDataIntegrationTest {
         // when and then
         authenticatedClient.get()
                 .uri(uri -> uri.path(URI)
-                        .queryParam("studies-id", computerScienceId)
-                        .queryParam("academic-year", "2026/2027")
-                        .queryParam("semester-id", semesterOneId)
+                        .queryParam("studiesId", computerScienceId)
+                        .queryParam("academicYear", "2026/2027")
+                        .queryParam("semesterId", semesterOneId)
                         .build())
                 .exchange()
                 .expectStatus().isOk()
@@ -202,7 +202,7 @@ class AcademicGroupEntryIntegrationTest extends ScheduleDataIntegrationTest {
 
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("studies-id", computerScienceId).build())
+                .uri(uri -> uri.path(URI).queryParam("studiesId", computerScienceId).build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -229,7 +229,7 @@ class AcademicGroupEntryIntegrationTest extends ScheduleDataIntegrationTest {
 
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("semester-id", semesterOneId).build())
+                .uri(uri -> uri.path(URI).queryParam("semesterId", semesterOneId).build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -245,8 +245,8 @@ class AcademicGroupEntryIntegrationTest extends ScheduleDataIntegrationTest {
         // when and then
         authenticatedClient.get()
                 .uri(uri -> uri.path(URI)
-                        .queryParam("studies-id", graphicsId)
-                        .queryParam("semester-id", semesterTwoId)
+                        .queryParam("studiesId", graphicsId)
+                        .queryParam("semesterId", semesterTwoId)
                         .build())
                 .exchange()
                 .expectStatus().isOk()
@@ -254,7 +254,7 @@ class AcademicGroupEntryIntegrationTest extends ScheduleDataIntegrationTest {
                 .jsonPath("$.content.length()").isEqualTo(0);
 
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("studies-id", UUID.randomUUID()).build())
+                .uri(uri -> uri.path(URI).queryParam("studiesId", UUID.randomUUID()).build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -266,7 +266,7 @@ class AcademicGroupEntryIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldReturnBadRequest_whenIdIsMalformed() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("semester-id", "not-a-uuid").build())
+                .uri(uri -> uri.path(URI).queryParam("semesterId", "not-a-uuid").build())
                 .exchange()
                 .expectStatus().isBadRequest();
     }

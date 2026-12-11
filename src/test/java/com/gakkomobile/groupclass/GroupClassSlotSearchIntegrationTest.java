@@ -207,14 +207,14 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
     @DisplayName("Should filter by building")
     void shouldFilterByBuilding() {
         // when and then
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("building-id", annexBuildingId))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("buildingId", annexBuildingId))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(1)
                 .jsonPath("$.content[0].building").isEqualTo("Annex")
                 .jsonPath("$.content[0].room").isEqualTo("Studio 1");
 
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("building-id", buildingId))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("buildingId", buildingId))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(3);
@@ -224,14 +224,14 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
     @DisplayName("Should filter by study and list a class shared by groups of two studies for both")
     void shouldFilterByStudy() {
         // when and then
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("study-id", graphicsStudiesId))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("studyId", graphicsStudiesId))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(2)
                 .jsonPath("$.content[0].startTime").isEqualTo("12:00")
                 .jsonPath("$.content[1].startTime").isEqualTo("14:00");
 
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("study-id", computerScienceStudiesId))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("studyId", computerScienceStudiesId))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(3)
@@ -242,14 +242,14 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
     @DisplayName("Should filter by semester")
     void shouldFilterBySemester() {
         // when and then
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("semester-id", semesterTwoId))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("semesterId", semesterTwoId))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(2)
                 .jsonPath("$.content[0].startTime").isEqualTo("12:00")
                 .jsonPath("$.content[1].startTime").isEqualTo("14:00");
 
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("semester-id", semesterOneId))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("semesterId", semesterOneId))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(0);
@@ -259,18 +259,18 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
     @DisplayName("Should filter by several groups and return a class shared by them only once")
     void shouldFilterBySeveralGroups() {
         // when and then
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("group-ids", groupId, thirdGroupId))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("groupIds", groupId, thirdGroupId))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(4)
                 .jsonPath("$.content.length()").isEqualTo(4);
 
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("group-ids", thirdGroupId))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("groupIds", thirdGroupId))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(2);
 
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("group-ids", secondGroupId))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("groupIds", secondGroupId))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(0);
@@ -280,14 +280,14 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
     @DisplayName("Should filter by several class types")
     void shouldFilterBySeveralClassTypes() {
         // when and then
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("class-types", "LECTURE"))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("classTypes", "LECTURE"))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(2)
                 .jsonPath("$.content[0].classType").isEqualTo("lecture")
                 .jsonPath("$.content[1].classType").isEqualTo("lecture");
 
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("class-types", "LANGUAGE_COURSE", "TUTORIAL"))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("classTypes", "LANGUAGE_COURSE", "TUTORIAL"))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(2)
@@ -299,7 +299,7 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
     @DisplayName("Should return the slots of a student through the groups the student belongs to")
     void shouldFilterByStudentEmail() {
         // when and then
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("user-email", STUDENT_EMAIL))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("userEmail", STUDENT_EMAIL))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(3)
@@ -312,14 +312,14 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
     @DisplayName("Should return the slots taught by a lecturer, who is not a member of any group")
     void shouldFilterByLecturerEmail() {
         // when and then
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("user-email", "jan.kowalski@pjatk.edu.pl"))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("userEmail", "jan.kowalski@pjatk.edu.pl"))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(2)
                 .jsonPath("$.content[0].startTime").isEqualTo("10:00")
                 .jsonPath("$.content[1].startTime").isEqualTo("12:00");
 
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("user-email", "anna.nowak@pjatk.edu.pl"))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("userEmail", "anna.nowak@pjatk.edu.pl"))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(2)
@@ -334,7 +334,7 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
         insertUser(Role.STUDENT, "loner@pjatk.edu.pl", "Lone", "Student");
 
         // when and then
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("user-email", "loner@pjatk.edu.pl"))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("userEmail", "loner@pjatk.edu.pl"))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(0);
@@ -345,18 +345,18 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
     void shouldCombineFilters() {
         // when and then
         search(DAY, NEXT_DAY, uri -> uri
-                .queryParam("study-id", computerScienceStudiesId)
-                .queryParam("building-id", buildingId)
-                .queryParam("class-types", "LECTURE"))
+                .queryParam("studyId", computerScienceStudiesId)
+                .queryParam("buildingId", buildingId)
+                .queryParam("classTypes", "LECTURE"))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(1)
                 .jsonPath("$.content[0].startTime").isEqualTo("10:00");
 
         search(DAY, NEXT_DAY, uri -> uri
-                .queryParam("user-email", STUDENT_EMAIL)
-                .queryParam("class-types", "TUTORIAL", "LANGUAGE_COURSE")
-                .queryParam("group-ids", groupId))
+                .queryParam("userEmail", STUDENT_EMAIL)
+                .queryParam("classTypes", "TUTORIAL", "LANGUAGE_COURSE")
+                .queryParam("groupIds", groupId))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(2);
@@ -369,8 +369,8 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
         // is the only one selected, so a Computer Science study filter must not match it
         // when and then
         search(NEXT_DAY, NEXT_DAY, uri -> uri
-                .queryParam("study-id", computerScienceStudiesId)
-                .queryParam("group-ids", thirdGroupId))
+                .queryParam("studyId", computerScienceStudiesId)
+                .queryParam("groupIds", thirdGroupId))
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.totalElements").isEqualTo(0);
@@ -437,7 +437,7 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
         UUID unknownId = UUID.randomUUID();
 
         // when and then
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("building-id", unknownId))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("buildingId", unknownId))
                 .expectStatus().isNotFound()
                 .expectBody()
                 .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.BUILDING_NOT_FOUND.formatted(unknownId));
@@ -450,7 +450,7 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
         UUID unknownId = UUID.randomUUID();
 
         // when and then
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("study-id", unknownId))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("studyId", unknownId))
                 .expectStatus().isNotFound()
                 .expectBody()
                 .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.STUDIES_NOT_FOUND.formatted(unknownId));
@@ -463,7 +463,7 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
         UUID unknownId = UUID.randomUUID();
 
         // when and then
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("semester-id", unknownId))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("semesterId", unknownId))
                 .expectStatus().isNotFound()
                 .expectBody()
                 .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.SEMESTER_NOT_FOUND.formatted(unknownId));
@@ -473,7 +473,7 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
     @DisplayName("Should return 404 when any of the groups does not exist")
     void shouldReturnNotFound_whenAnyGroupDoesNotExist() {
         // when and then
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("group-ids", groupId, UUID.randomUUID()))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("groupIds", groupId, UUID.randomUUID()))
                 .expectStatus().isNotFound()
                 .expectBody()
                 .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.ACADEMIC_GROUP_NOT_FOUND);
@@ -483,7 +483,7 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
     @DisplayName("Should return 404 when the user does not exist")
     void shouldReturnNotFound_whenUserDoesNotExist() {
         // when and then
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("user-email", "unknown@pjatk.edu.pl"))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("userEmail", "unknown@pjatk.edu.pl"))
                 .expectStatus().isNotFound()
                 .expectBody()
                 .jsonPath("$.message").isEqualTo(
@@ -505,13 +505,13 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
     @DisplayName("Should return 400 when a date is malformed or a class type is unknown")
     void shouldReturnBadRequest_forInvalidParameters() {
         // when and then
-        search(DAY, NEXT_DAY, uri -> uri.queryParam("class-types", "SEMINAR"))
+        search(DAY, NEXT_DAY, uri -> uri.queryParam("classTypes", "SEMINAR"))
                 .expectStatus().isBadRequest();
 
         authenticatedClient.get()
                 .uri(uri -> uri.path(URI)
-                        .queryParam("start-date", "07-12-2026")
-                        .queryParam("end-date", "08-12-2026")
+                        .queryParam("startDate", "07-12-2026")
+                        .queryParam("endDate", "08-12-2026")
                         .build())
                 .exchange()
                 .expectStatus().isBadRequest();
@@ -523,8 +523,8 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
         // when and then
         anonymousClient.get()
                 .uri(uri -> uri.path(URI)
-                        .queryParam("start-date", DAY)
-                        .queryParam("end-date", NEXT_DAY)
+                        .queryParam("startDate", DAY)
+                        .queryParam("endDate", NEXT_DAY)
                         .build())
                 .exchange()
                 .expectStatus().isForbidden();
@@ -539,10 +539,10 @@ class GroupClassSlotSearchIntegrationTest extends GroupClassIntegrationTest {
                 .uri(uri -> {
                     uri.path(URI);
                     if (startDate != null) {
-                        uri.queryParam("start-date", startDate);
+                        uri.queryParam("startDate", startDate);
                     }
                     if (endDate != null) {
-                        uri.queryParam("end-date", endDate);
+                        uri.queryParam("endDate", endDate);
                     }
                     additionalParams.accept(uri);
                     return uri.build();
