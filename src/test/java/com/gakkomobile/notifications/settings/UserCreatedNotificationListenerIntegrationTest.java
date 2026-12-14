@@ -4,11 +4,11 @@ import static com.gakkomobile.utils.DatasetConstants.uuid;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.gakkomobile.BaseIntegrationTest;
-import com.gakkomobile.auth.dto.UserCreatedEvent;
+import com.gakkomobile.security.auth.dto.UserCreatedEvent;
 import com.gakkomobile.notifications.NotificationMode;
-import com.gakkomobile.user.Role;
-import com.gakkomobile.user.UserEntity;
-import com.gakkomobile.user.UserRepository;
+import com.gakkomobile.security.user.Role;
+import com.gakkomobile.security.user.UserEntity;
+import com.gakkomobile.security.user.UserRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.DisplayName;

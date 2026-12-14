@@ -1,7 +1,7 @@
 package com.gakkomobile.notifications.settings;
 
 
-import com.gakkomobile.auth.dto.UserCreatedEvent;
+import com.gakkomobile.security.auth.dto.UserCreatedEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;

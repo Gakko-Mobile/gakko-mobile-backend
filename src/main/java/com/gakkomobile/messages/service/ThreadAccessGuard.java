@@ -1,6 +1,6 @@
 package com.gakkomobile.messages.service;
 
-import static com.gakkomobile.exception.ExceptionErrorConstants.USER_NOT_PARTICIPANT_THREAD;
+import static com.gakkomobile.common.exception.ExceptionErrorConstants.USER_NOT_PARTICIPANT_THREAD;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;

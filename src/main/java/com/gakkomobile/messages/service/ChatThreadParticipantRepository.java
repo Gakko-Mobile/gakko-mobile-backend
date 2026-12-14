@@ -1,6 +1,6 @@
 package com.gakkomobile.messages.service;
 
-import com.gakkomobile.user.Role;
+import com.gakkomobile.security.user.Role;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;

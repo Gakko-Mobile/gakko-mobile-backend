@@ -5,7 +5,7 @@ import com.gakkomobile.surveys.domain.SurveyEntity;
 import com.gakkomobile.surveys.domain.SurveyQuestion;
 import com.gakkomobile.surveys.dto.SurveyQuestionDTO;
 import com.gakkomobile.surveys.dto.SurveyResponseDTO;
-import com.gakkomobile.user.UserEntity;
+import com.gakkomobile.security.user.UserEntity;
 import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;

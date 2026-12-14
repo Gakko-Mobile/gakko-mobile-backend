@@ -1,6 +1,6 @@
 package com.gakkomobile.messages.service;
 
-import com.gakkomobile.user.Role;
+import com.gakkomobile.security.user.Role;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;

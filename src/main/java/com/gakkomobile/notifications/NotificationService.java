@@ -1,6 +1,6 @@
 package com.gakkomobile.notifications;
 
-import com.gakkomobile.exception.ResourceNotFoundException;
+import com.gakkomobile.common.exception.ResourceNotFoundException;
 import com.gakkomobile.notifications.dto.InAppNotificationReadInfoResponseDTO;
 import com.gakkomobile.notifications.dto.InAppNotificationResponseDTO;
 import com.gakkomobile.notifications.dto.NotificationDTO;

@@ -2,7 +2,7 @@ package com.gakkomobile.notifications;
 
 import com.gakkomobile.notifications.dto.InAppNotificationReadInfoResponseDTO;
 import com.gakkomobile.notifications.dto.InAppNotificationResponseDTO;
-import com.gakkomobile.user.UserEntity;
+import com.gakkomobile.security.user.UserEntity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;

@@ -23,7 +23,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.kafka.KafkaContainer;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -32,6 +36,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "spring.kafka.listener.auto-startup=true"
+        }
+)
 class NotificationOutboxEventProcessorIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
@@ -51,6 +61,18 @@ class NotificationOutboxEventProcessorIntegrationTest extends BaseIntegrationTes
 
     private Consumer<String, NotificationEventAvro> testConsumer;
     private final List<ConsumerRecord<String, NotificationEventAvro>> received = new ArrayList<>();
+
+    protected static final KafkaContainer kafka = new KafkaContainer("apache/kafka-native:3.8.0");
+
+    static {
+        kafka.start();
+    }
+
+    @DynamicPropertySource
+    static void configureKafkaProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.kafka.bootstrap-servers", kafka::getBootstrapServers);
+        registry.add("spring.kafka.schema-registry-url", () -> "mock://test-registry");
+    }
 
     @BeforeEach
     void setUpTestConsumer() {

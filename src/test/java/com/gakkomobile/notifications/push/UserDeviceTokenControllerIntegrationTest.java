@@ -4,7 +4,7 @@ import static com.gakkomobile.utils.DatasetConstants.uuid;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.gakkomobile.BaseIntegrationTest;
-import com.gakkomobile.config.WithMockUser;
+import com.gakkomobile.utils.config.WithMockUser;
 import com.gakkomobile.notifications.DevicePlatform;
 import com.gakkomobile.notifications.push.dto.UserDeviceTokenRegisterRequestDTO;
 import org.junit.jupiter.api.DisplayName;
