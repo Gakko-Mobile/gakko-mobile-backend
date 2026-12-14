@@ -6,9 +6,9 @@ import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 
-class BuildingIdentifiersIntegrationTest extends ScheduleDataIntegrationTest {
+class BuildingEntryIntegrationTest extends ScheduleDataIntegrationTest {
 
-    private static final String URI = "/api/v1/buildings/identifiers";
+    private static final String URI = "/api/v1/buildings";
 
     @Test
     @DisplayName("Should return all buildings sorted by name with their ids")
@@ -24,12 +24,12 @@ class BuildingIdentifiersIntegrationTest extends ScheduleDataIntegrationTest {
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .jsonPath("$.length()").isEqualTo(3)
-                .jsonPath("$[0].id").isEqualTo(buildingA.toString())
-                .jsonPath("$[0].name").isEqualTo("Building A")
-                .jsonPath("$[1].name").isEqualTo("Building B")
-                .jsonPath("$[2].name").isEqualTo("Building C")
-                .jsonPath("$[0].rooms").doesNotExist();
+                .jsonPath("$.content.length()").isEqualTo(3)
+                .jsonPath("$.content[0].id").isEqualTo(buildingA.toString())
+                .jsonPath("$.content[0].name").isEqualTo("Building A")
+                .jsonPath("$.content[1].name").isEqualTo("Building B")
+                .jsonPath("$.content[2].name").isEqualTo("Building C")
+                .jsonPath("$.content[0].rooms").doesNotExist();
     }
 
     @Test
@@ -40,7 +40,7 @@ class BuildingIdentifiersIntegrationTest extends ScheduleDataIntegrationTest {
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .jsonPath("$.length()").isEqualTo(0);
+                .jsonPath("$.content.length()").isEqualTo(0);
     }
 
     @Test

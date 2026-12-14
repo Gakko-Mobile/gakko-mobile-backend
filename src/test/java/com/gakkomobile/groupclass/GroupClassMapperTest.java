@@ -3,8 +3,8 @@ package com.gakkomobile.groupclass;
 import com.gakkomobile.academicgroup.AcademicGroupEntity;
 import com.gakkomobile.building.BuildingEntity;
 import com.gakkomobile.groupclass.dto.ClassSlotDTO;
+import com.gakkomobile.groupclass.dto.GroupClassEntryResponseDTO;
 import com.gakkomobile.groupclass.dto.GroupClassResponseDTO;
-import com.gakkomobile.groupclass.dto.GroupClassWithSlotsResponseDTO;
 import com.gakkomobile.groupmembership.GroupMembershipEntity;
 import com.gakkomobile.room.RoomEntity;
 import com.gakkomobile.subject.SubjectEntity;
@@ -20,6 +20,7 @@ import java.time.LocalTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -56,104 +57,103 @@ class GroupClassMapperTest {
         groupClass.setEndTime(LocalTime.of(9, 45));
     }
 
-    // ---------------------------------------------------------------- toDto(slot)
+    // ---------------------------------------------------------------- toDto(groupClass)
 
     @Test
-    void toDto_shouldMapAllFieldsFromSlotAndItsClass() {
+    void toDto_shouldMapAllFieldsOfTheClassAndItsSlots() {
         // given
-        ClassSlotEntity slot = slot(LocalDate.of(2026, 10, 3), "teams-123");
+        UUID groupClassId = UUID.randomUUID();
+        groupClass.setId(groupClassId);
+        groupClass.setOneTime(true);
+        ClassSlotEntity later = slot(LocalDate.of(2026, 12, 14), null);
+        ClassSlotEntity earlier = slot(LocalDate.of(2026, 12, 7), "teams-1");
+        groupClass.getSlots().add(later);
+        groupClass.getSlots().add(earlier);
 
         // when
-        GroupClassResponseDTO dto = mapper.toDto(slot);
+        GroupClassResponseDTO dto = mapper.toDto(groupClass);
 
         // then
+        assertThat(dto.id()).isEqualTo(groupClassId);
+        assertThat(dto.oneTime()).isTrue();
         assertThat(dto.subjectName()).isEqualTo("English B22");
         assertThat(dto.subjectCode()).isEqualTo("ENG");
         assertThat(dto.classType()).isEqualTo("language course");
         assertThat(dto.building()).isEqualTo("Main Campus");
         assertThat(dto.room()).isEqualTo("Aula A");
-        assertThat(dto.classDate()).isEqualTo("2026-10-03");
         assertThat(dto.startTime()).isEqualTo("08:15");
         assertThat(dto.endTime()).isEqualTo("09:45");
         assertThat(dto.durationInMins()).isEqualTo(90);
-        assertThat(dto.msTeamsCode()).isEqualTo("teams-123");
         assertThat(dto.groups()).containsExactlyInAnyOrder("WIs I.1", "WIs I.2");
         assertThat(dto.lecturers()).containsExactlyInAnyOrder("Kowalski Jan", "Nowak Anna");
         assertThat(dto.regularStudentsNum()).isEqualTo(2);
         assertThat(dto.itnStudentsNum()).isEqualTo(2);
-    }
-
-    @Test
-    void toDto_shouldReturnNullTeamsCode_whenSlotHasNone() {
-        // when
-        GroupClassResponseDTO dto = mapper.toDto(slot(LocalDate.of(2026, 10, 3), null));
-
-        // then
-        assertThat(dto.msTeamsCode()).isNull();
-    }
-
-    // ---------------------------------------------------------------- toDtoWithSlots
-
-    @Test
-    void toDtoWithSlots_shouldMapClassFieldsAndExposeEarliestSlotDate() {
-        // given
-        groupClass.getSlots().add(slot(LocalDate.of(2026, 12, 14), null));
-        groupClass.getSlots().add(slot(LocalDate.of(2026, 12, 7), "teams-1"));
-
-        // when
-        GroupClassWithSlotsResponseDTO dto = mapper.toDtoWithSlots(groupClass);
-
-        // then
-        assertThat(dto.subjectName()).isEqualTo("English B22");
-        assertThat(dto.subjectCode()).isEqualTo("ENG");
-        assertThat(dto.classType()).isEqualTo("language course");
-        assertThat(dto.building()).isEqualTo("Main Campus");
-        assertThat(dto.room()).isEqualTo("Aula A");
-        assertThat(dto.startTime()).isEqualTo("08:15");
-        assertThat(dto.endTime()).isEqualTo("09:45");
-        assertThat(dto.regularStudentsNum()).isEqualTo(2);
-        assertThat(dto.itnStudentsNum()).isEqualTo(2);
-        assertThat(dto.groups()).containsExactlyInAnyOrder("WIs I.1", "WIs I.2");
-        assertThat(dto.lecturers()).containsExactlyInAnyOrder("Kowalski Jan", "Nowak Anna");
-        assertThat(dto.classDate()).isEqualTo("2026-12-07");
-    }
-
-    @Test
-    void toDtoWithSlots_shouldReturnSlotsSortedByDate() {
-        // given
-        groupClass.getSlots().add(slot(LocalDate.of(2026, 12, 21), null));
-        groupClass.getSlots().add(slot(LocalDate.of(2026, 12, 7), "teams-1"));
-        groupClass.getSlots().add(slot(LocalDate.of(2026, 12, 14), "teams-2"));
-
-        // when
-        GroupClassWithSlotsResponseDTO dto = mapper.toDtoWithSlots(groupClass);
-
-        // then
         assertThat(dto.slots()).containsExactly(
-                new ClassSlotDTO("2026-12-07", "teams-1"),
-                new ClassSlotDTO("2026-12-14", "teams-2"),
-                new ClassSlotDTO("2026-12-21", null)
+                new ClassSlotDTO(earlier.getId(), "2026-12-07", "teams-1"),
+                new ClassSlotDTO(later.getId(), "2026-12-14", null)
         );
     }
 
     @Test
-    void toDtoWithSlots_shouldHaveNullClassDateAndNoSlots_whenClassHasNoSlots() {
+    void toDto_shouldReturnNoSlots_whenClassHasNone() {
         // when
-        GroupClassWithSlotsResponseDTO dto = mapper.toDtoWithSlots(groupClass);
+        GroupClassResponseDTO dto = mapper.toDto(groupClass);
 
         // then
-        assertThat(dto.classDate()).isNull();
+        assertThat(dto.oneTime()).isFalse();
         assertThat(dto.slots()).isEmpty();
     }
 
     @Test
-    void toDtoWithSlots_shouldHaveNoLecturers_whenNoneAreAssigned() {
+    void toDto_shouldReturnNoLecturers_whenNoneAreAssigned() {
         // given
         groupClass.setLecturers(new HashSet<>());
 
         // when and then
-        assertThat(mapper.toDtoWithSlots(groupClass).lecturers()).isEmpty();
+        assertThat(mapper.toDto(groupClass).lecturers()).isEmpty();
     }
+
+    // ---------------------------------------------------------------- toEntryDto
+
+    @Test
+    void toEntryDto_shouldMapSlotAndGroupClassIdsAndClassFields() {
+        // given
+        UUID groupClassId = UUID.randomUUID();
+        UUID slotId = UUID.randomUUID();
+        groupClass.setId(groupClassId);
+        groupClass.setOneTime(true);
+        ClassSlotEntity slot = slot(LocalDate.of(2026, 10, 3), "teams-123");
+        slot.setId(slotId);
+
+        // when
+        GroupClassEntryResponseDTO dto = mapper.toEntryDto(slot);
+
+        // then
+        assertThat(dto.id()).isEqualTo(slotId);
+        assertThat(dto.groupClassId()).isEqualTo(groupClassId);
+        assertThat(dto.oneTime()).isTrue();
+        assertThat(dto.startTime()).isEqualTo("08:15");
+        assertThat(dto.endTime()).isEqualTo("09:45");
+        assertThat(dto.subjectName()).isEqualTo("English B22");
+        assertThat(dto.subjectCode()).isEqualTo("ENG");
+        assertThat(dto.classType()).isEqualTo("language course");
+        assertThat(dto.room()).isEqualTo("Aula A");
+        assertThat(dto.building()).isEqualTo("Main Campus");
+        assertThat(dto.lecturers()).containsExactlyInAnyOrder("Kowalski Jan", "Nowak Anna");
+    }
+
+    @Test
+    void toEntryDto_shouldReturnEmptyLecturers_whenClassHasNone() {
+        // given
+        groupClass.setLecturers(new HashSet<>());
+
+        // when
+        GroupClassEntryResponseDTO dto = mapper.toEntryDto(slot(LocalDate.of(2026, 10, 3), null));
+
+        // then
+        assertThat(dto.lecturers()).isEmpty();
+    }
+
 
     // ---------------------------------------------------------------- default helpers
 
@@ -225,9 +225,8 @@ class GroupClassMapperTest {
     }
 
     @Test
-    void earliestSlotDate_andSortedSlots_shouldHandleNull() {
+    void toSortedSlotDtos_shouldHandleNull() {
         // when and then
-        assertThat(mapper.earliestSlotDate(null)).isNull();
         assertThat(mapper.toSortedSlotDtos(null)).isEqualTo(List.of());
     }
 
@@ -235,6 +234,7 @@ class GroupClassMapperTest {
 
     private ClassSlotEntity slot(LocalDate date, String msTeamsCode) {
         ClassSlotEntity slot = new ClassSlotEntity();
+        slot.setId(UUID.randomUUID());
         slot.setGroupClass(groupClass);
         slot.setClassDate(date);
         slot.setMsTeamsCode(msTeamsCode);

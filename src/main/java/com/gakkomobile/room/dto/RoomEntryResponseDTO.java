@@ -2,7 +2,7 @@ package com.gakkomobile.room.dto;
 
 import java.util.UUID;
 
-public record RoomIdentifiersResponseDTO(
+public record RoomEntryResponseDTO(
         UUID id,
         String buildingName,
         String name

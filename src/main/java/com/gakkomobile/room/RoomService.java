@@ -2,12 +2,14 @@ package com.gakkomobile.room;
 
 import com.gakkomobile.exception.ExceptionErrorConstants;
 import com.gakkomobile.exception.ResourceNotFoundException;
-import com.gakkomobile.room.dto.RoomIdentifiersResponseDTO;
+import com.gakkomobile.room.dto.RoomEntryResponseDTO;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -24,10 +26,11 @@ public class RoomService {
     }
 
     @Transactional(readOnly = true)
-    public List<RoomIdentifiersResponseDTO> getRoomIdentifiersByBuildingId(UUID buildingId) {
-        return roomRepository.findAllByBuildingIdOrderByNameAsc(buildingId)
-                .stream()
-                .map(roomMapper::toDto)
-                .toList();
+    public Page<RoomEntryResponseDTO> searchRooms(UUID buildingId, Pageable pageable) {
+        Page<RoomEntity> rooms = Objects.isNull(buildingId)
+                ? roomRepository.findAll(pageable)
+                : roomRepository.findAllByBuildingId(buildingId, pageable);
+
+        return rooms.map(roomMapper::toDto);
     }
 }

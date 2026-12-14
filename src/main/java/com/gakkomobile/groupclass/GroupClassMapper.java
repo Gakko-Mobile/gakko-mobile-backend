@@ -2,8 +2,8 @@ package com.gakkomobile.groupclass;
 
 import com.gakkomobile.academicgroup.AcademicGroupEntity;
 import com.gakkomobile.groupclass.dto.ClassSlotDTO;
+import com.gakkomobile.groupclass.dto.GroupClassEntryResponseDTO;
 import com.gakkomobile.groupclass.dto.GroupClassResponseDTO;
-import com.gakkomobile.groupclass.dto.GroupClassWithSlotsResponseDTO;
 import com.gakkomobile.user.Role;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -23,47 +23,32 @@ import java.util.stream.Collectors;
 @Mapper(componentModel = "spring")
 public interface GroupClassMapper {
 
-    @Mapping(source = "groupClass.subject.name", target = "subjectName")
-    @Mapping(source = "groupClass.subject.code", target = "subjectCode")
-    @Mapping(source = "groupClass.subject.type", target = "classType", qualifiedByName = "formatClassType")
-    @Mapping(source = "groupClass.room.building.name", target = "building")
-    @Mapping(source = "groupClass.room.name", target = "room")
-    @Mapping(source = "classDate", target = "classDate", qualifiedByName = "toDateString")
-    @Mapping(source = "groupClass.startTime", target = "startTime", qualifiedByName = "toTimeString")
-    @Mapping(source = "groupClass.endTime", target = "endTime", qualifiedByName = "toTimeString")
-    @Mapping(source = "groupClass", target = "regularStudentsNum", qualifiedByName = "countRegularStudents")
-    @Mapping(source = "groupClass", target = "itnStudentsNum", qualifiedByName = "countItnStudents")
-    @Mapping(source = "groupClass.groups", target = "groups")
-    @Mapping(source = "groupClass", target = "lecturers", qualifiedByName = "extractLecturers")
-    @Mapping(source = "groupClass", target = "durationInMins", qualifiedByName = "calculateDuration")
-    GroupClassResponseDTO toDto(ClassSlotEntity slot);
-
     @Mapping(source = "subject.name", target = "subjectName")
     @Mapping(source = "subject.code", target = "subjectCode")
     @Mapping(source = "subject.type", target = "classType", qualifiedByName = "formatClassType")
     @Mapping(source = "room.building.name", target = "building")
     @Mapping(source = "room.name", target = "room")
-    @Mapping(source = "slots", target = "classDate", qualifiedByName = "earliestSlotDate")
     @Mapping(source = "startTime", target = "startTime", qualifiedByName = "toTimeString")
     @Mapping(source = "endTime", target = "endTime", qualifiedByName = "toTimeString")
     @Mapping(source = ".", target = "regularStudentsNum", qualifiedByName = "countRegularStudents")
     @Mapping(source = ".", target = "itnStudentsNum", qualifiedByName = "countItnStudents")
     @Mapping(source = "groups", target = "groups")
     @Mapping(source = ".", target = "lecturers", qualifiedByName = "extractLecturers")
+    @Mapping(source = ".", target = "durationInMins", qualifiedByName = "calculateDuration")
     @Mapping(source = "slots", target = "slots", qualifiedByName = "toSortedSlotDtos")
-    GroupClassWithSlotsResponseDTO toDtoWithSlots(GroupClassEntity groupClass);
+    GroupClassResponseDTO toDto(GroupClassEntity groupClass);
 
-    @Named("earliestSlotDate")
-    default String earliestSlotDate(Set<ClassSlotEntity> slots) {
-        if (Objects.isNull(slots)) {
-            return null;
-        }
-        return slots.stream()
-                .map(ClassSlotEntity::getClassDate)
-                .min(Comparator.naturalOrder())
-                .map(LocalDate::toString)
-                .orElse(null);
-    }
+    @Mapping(source = "groupClass.id", target = "groupClassId")
+    @Mapping(source = "groupClass.subject.name", target = "subjectName")
+    @Mapping(source = "groupClass.subject.code", target = "subjectCode")
+    @Mapping(source = "groupClass.subject.type", target = "classType", qualifiedByName = "formatClassType")
+    @Mapping(source = "groupClass.room.building.name", target = "building")
+    @Mapping(source = "groupClass.room.name", target = "room")
+    @Mapping(source = "groupClass.startTime", target = "startTime", qualifiedByName = "toTimeString")
+    @Mapping(source = "groupClass.endTime", target = "endTime", qualifiedByName = "toTimeString")
+    @Mapping(source = "groupClass.oneTime", target = "oneTime")
+    @Mapping(source = "groupClass", target = "lecturers", qualifiedByName = "extractLecturers")
+    GroupClassEntryResponseDTO toEntryDto(ClassSlotEntity slot);
 
     @Named("toSortedSlotDtos")
     default List<ClassSlotDTO> toSortedSlotDtos(Set<ClassSlotEntity> slots) {
@@ -72,7 +57,7 @@ public interface GroupClassMapper {
         }
         return slots.stream()
                 .sorted(Comparator.comparing(ClassSlotEntity::getClassDate))
-                .map(slot -> new ClassSlotDTO(slot.getClassDate().toString(), slot.getMsTeamsCode()))
+                .map(slot -> new ClassSlotDTO(slot.getId(), slot.getClassDate().toString(), slot.getMsTeamsCode()))
                 .toList();
     }
 

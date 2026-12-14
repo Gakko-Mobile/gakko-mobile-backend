@@ -32,9 +32,6 @@ public class SubjectEntity {
     @Enumerated(EnumType.STRING)
     private SubjectType type;
 
-    @Column(name = "ects_points", nullable = false)
-    private int ectsPoints; // CHECK (ects_points >= 0),
-
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

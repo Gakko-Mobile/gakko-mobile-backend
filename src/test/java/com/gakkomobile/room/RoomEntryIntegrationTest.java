@@ -7,9 +7,9 @@ import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 
-class RoomIdentifiersIntegrationTest extends ScheduleDataIntegrationTest {
+class RoomEntryIntegrationTest extends ScheduleDataIntegrationTest {
 
-    private static final String URI = "/api/v1/rooms/identifiers";
+    private static final String URI = "/api/v1/rooms";
 
     private UUID mainBuildingId;
     private UUID annexBuildingId;
@@ -31,16 +31,16 @@ class RoomIdentifiersIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldReturnRoomsOfTheBuildingSortedByName() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("building-id", mainBuildingId).build())
+                .uri(uri -> uri.path(URI).queryParam("buildingId", mainBuildingId).build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .jsonPath("$.length()").isEqualTo(3)
-                .jsonPath("$[0].id").isEqualTo(roomA2Id.toString())
-                .jsonPath("$[0].name").isEqualTo("Aula A")
-                .jsonPath("$[0].buildingName").isEqualTo("Main Campus")
-                .jsonPath("$[1].name").isEqualTo("Lab 12")
-                .jsonPath("$[2].name").isEqualTo("Room 7");
+                .jsonPath("$.content.length()").isEqualTo(3)
+                .jsonPath("$.content[0].id").isEqualTo(roomA2Id.toString())
+                .jsonPath("$.content[0].name").isEqualTo("Aula A")
+                .jsonPath("$.content[0].buildingName").isEqualTo("Main Campus")
+                .jsonPath("$.content[1].name").isEqualTo("Lab 12")
+                .jsonPath("$.content[2].name").isEqualTo("Room 7");
     }
 
     @Test
@@ -48,13 +48,13 @@ class RoomIdentifiersIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldNotReturnRoomsOfOtherBuildings() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("building-id", annexBuildingId).build())
+                .uri(uri -> uri.path(URI).queryParam("buildingId", annexBuildingId).build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .jsonPath("$.length()").isEqualTo(1)
-                .jsonPath("$[0].name").isEqualTo("Annex 1")
-                .jsonPath("$[0].buildingName").isEqualTo("Annex");
+                .jsonPath("$.content.length()").isEqualTo(1)
+                .jsonPath("$.content[0].name").isEqualTo("Annex 1")
+                .jsonPath("$.content[0].buildingName").isEqualTo("Annex");
     }
 
     @Test
@@ -65,11 +65,11 @@ class RoomIdentifiersIntegrationTest extends ScheduleDataIntegrationTest {
 
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("building-id", emptyBuildingId).build())
+                .uri(uri -> uri.path(URI).queryParam("buildingId", emptyBuildingId).build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .jsonPath("$.length()").isEqualTo(0);
+                .jsonPath("$.content.length()").isEqualTo(0);
     }
 
     @Test
@@ -77,21 +77,29 @@ class RoomIdentifiersIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldReturnEmptyList_whenBuildingDoesNotExist() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("building-id", UUID.randomUUID()).build())
+                .uri(uri -> uri.path(URI).queryParam("buildingId", UUID.randomUUID()).build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .jsonPath("$.length()").isEqualTo(0);
+                .jsonPath("$.content.length()").isEqualTo(0);
     }
 
     @Test
-    @DisplayName("Should return 400 when the building id is missing")
-    void shouldReturnBadRequest_whenBuildingIdIsMissing() {
+    @DisplayName("Should return rooms of all buildings sorted by building name and room name when the building id is missing")
+    void shouldReturnRoomsOfAllBuildings_whenBuildingIdIsMissing() {
         // when and then
         authenticatedClient.get()
                 .uri(URI)
                 .exchange()
-                .expectStatus().isBadRequest();
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content.length()").isEqualTo(4)
+                .jsonPath("$.content[0].buildingName").isEqualTo("Annex")
+                .jsonPath("$.content[0].name").isEqualTo("Annex 1")
+                .jsonPath("$.content[1].buildingName").isEqualTo("Main Campus")
+                .jsonPath("$.content[1].name").isEqualTo("Aula A")
+                .jsonPath("$.content[2].name").isEqualTo("Lab 12")
+                .jsonPath("$.content[3].name").isEqualTo("Room 7");
     }
 
     @Test
@@ -99,7 +107,7 @@ class RoomIdentifiersIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldReturnBadRequest_whenBuildingIdIsMalformed() {
         // when and then
         authenticatedClient.get()
-                .uri(uri -> uri.path(URI).queryParam("building-id", "not-a-uuid").build())
+                .uri(uri -> uri.path(URI).queryParam("buildingId", "not-a-uuid").build())
                 .exchange()
                 .expectStatus().isBadRequest();
     }
@@ -109,7 +117,7 @@ class RoomIdentifiersIntegrationTest extends ScheduleDataIntegrationTest {
     void shouldReturnForbidden_whenUnauthenticated() {
         // when and then
         anonymousClient.get()
-                .uri(uri -> uri.path(URI).queryParam("building-id", mainBuildingId).build())
+                .uri(uri -> uri.path(URI).queryParam("buildingId", mainBuildingId).build())
                 .exchange()
                 .expectStatus().isForbidden();
     }

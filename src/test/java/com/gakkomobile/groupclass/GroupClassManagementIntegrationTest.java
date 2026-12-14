@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -40,15 +41,20 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
                     .exchange()
                     .expectStatus().isCreated()
                     .expectBody()
+                    .jsonPath("$.id").isNotEmpty()
+                    .jsonPath("$.oneTime").isEqualTo(true)
+                    .jsonPath("$.classDate").doesNotExist()
+                    .jsonPath("$.msTeamsCode").doesNotExist()
                     .jsonPath("$.subjectCode").isEqualTo("PRG")
                     .jsonPath("$.building").isEqualTo("Main Campus")
                     .jsonPath("$.room").isEqualTo("Aula A")
                     .jsonPath("$.startTime").isEqualTo("08:15")
                     .jsonPath("$.endTime").isEqualTo("09:45")
-                    .jsonPath("$.classDate").isEqualTo("2026-12-14")
+                    .jsonPath("$.durationInMins").isEqualTo(90)
                     .jsonPath("$.groups[0]").isEqualTo("WIs I.1")
                     .jsonPath("$.lecturers[0]").isEqualTo("Kowalski Jan")
                     .jsonPath("$.slots.length()").isEqualTo(1)
+                    .jsonPath("$.slots[0].id").isNotEmpty()
                     .jsonPath("$.slots[0].date").isEqualTo("2026-12-14")
                     .jsonPath("$.slots[0].msTeamsCode").isEqualTo("teams-abc");
 
@@ -77,12 +83,17 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
                     .exchange()
                     .expectStatus().isCreated()
                     .expectBody()
-                    .jsonPath("$.classDate").isEqualTo("2026-12-07")
+                    .jsonPath("$.id").isNotEmpty()
+                    .jsonPath("$.oneTime").isEqualTo(false)
+                    .jsonPath("$.classDate").doesNotExist()
                     .jsonPath("$.slots.length()").isEqualTo(3)
                     .jsonPath("$.slots[0].date").isEqualTo("2026-12-07")
                     .jsonPath("$.slots[0].msTeamsCode").isEqualTo("teams-1")
                     .jsonPath("$.slots[1].date").isEqualTo("2026-12-14")
-                    .jsonPath("$.slots[2].date").isEqualTo("2026-12-21");
+                    .jsonPath("$.slots[2].date").isEqualTo("2026-12-21")
+                    .jsonPath("$.slots[0].id").isNotEmpty()
+                    .jsonPath("$.slots[1].id").isNotEmpty()
+                    .jsonPath("$.slots[2].id").isNotEmpty();
 
             assertThat(count("class_slots")).isEqualTo(3);
             assertThat(jdbcTemplate.queryForObject(
@@ -274,6 +285,10 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
                     .exchange()
                     .expectStatus().isOk()
                     .expectBody()
+                    .jsonPath("$.id").isEqualTo(classId.toString())
+                    .jsonPath("$.oneTime").isEqualTo(false)
+                    .jsonPath("$.classDate").doesNotExist()
+                    .jsonPath("$.msTeamsCode").doesNotExist()
                     .jsonPath("$.subjectCode").isEqualTo("ENG")
                     .jsonPath("$.classType").isEqualTo("language course")
                     .jsonPath("$.room").isEqualTo("Lab 12")
@@ -282,7 +297,8 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
                     .jsonPath("$.groups.length()").isEqualTo(2)
                     .jsonPath("$.lecturers.length()").isEqualTo(1)
                     .jsonPath("$.lecturers[0]").isEqualTo("Nowak Anna")
-                    .jsonPath("$.slots.length()").isEqualTo(2);
+                    .jsonPath("$.slots.length()").isEqualTo(2)
+                    .jsonPath("$.slots[0].id").isNotEmpty();
 
             assertThat(count("group_classes")).isEqualTo(1);
             assertThat(count("class_slots")).isEqualTo(2);
@@ -387,6 +403,337 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
                     .exchange()
                     .expectStatus().isForbidden();
         }
+
+        // ------------------------------------------------------------ dateFrom and slot
+
+        @Test
+        @DisplayName("Should return 400 when dateFrom and slot are provided together")
+        void shouldReturnBadRequest_whenDateFromAndSlotAreProvidedTogether() {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07", "2026-12-14");
+
+            Map<String, Object> request = updateRequest();
+            request.put("dateFrom", "2026-12-14");
+            request.put("slot", slotRequest(slotIdOf(classId, "2026-12-07"), "2026-12-09", null));
+
+            // when and then
+            authenticatedClient.put()
+                    .uri(CLASSES_URI + "/" + classId)
+                    .bodyValue(request)
+                    .exchange()
+                    .expectStatus().isBadRequest()
+                    .expectBody()
+                    .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.UPDATE_DATE_FROM_AND_SLOT_TOGETHER);
+
+            assertThat(count("group_classes")).isEqualTo(1);
+            assertThat(slotDatesOf(classId)).containsExactly(
+                    LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14));
+        }
+
+        @Test
+        @DisplayName("Should move the slots from dateFrom to a new recurring class with the new data")
+        void shouldSplitClassFromDate() {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07", "2026-12-14", "2026-12-21");
+            jdbcTemplate.update("UPDATE class_slots SET ms_teams_code = 'teams-2' WHERE class_date = ?",
+                    LocalDate.of(2026, 12, 14));
+
+            Map<String, Object> request = updateRequest();
+            request.put("dateFrom", "2026-12-14");
+
+            // when and then
+            authenticatedClient.put()
+                    .uri(CLASSES_URI + "/" + classId)
+                    .bodyValue(request)
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.id").value(id -> assertThat(id).isNotEqualTo(classId.toString()))
+                    .jsonPath("$.oneTime").isEqualTo(false)
+                    .jsonPath("$.subjectCode").isEqualTo("ENG")
+                    .jsonPath("$.startTime").isEqualTo("10:00")
+                    .jsonPath("$.slots.length()").isEqualTo(2)
+                    .jsonPath("$.slots[0].id").isNotEmpty()
+                    .jsonPath("$.slots[0].date").isEqualTo("2026-12-14")
+                    .jsonPath("$.slots[0].msTeamsCode").isEqualTo("teams-2")
+                    .jsonPath("$.slots[1].date").isEqualTo("2026-12-21");
+
+            UUID newClassId = otherClassIdThan(classId);
+            assertThat(count("group_classes")).isEqualTo(2);
+            assertThat(count("class_slots")).isEqualTo(3);
+            assertThat(slotDatesOf(classId)).containsExactly(LocalDate.of(2026, 12, 7));
+            assertThat(slotDatesOf(newClassId)).containsExactly(LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 21));
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT subject_id FROM group_classes WHERE id = ?", UUID.class, newClassId))
+                    .isEqualTo(secondSubjectId);
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT subject_id FROM group_classes WHERE id = ?", UUID.class, classId))
+                    .isEqualTo(subjectId);
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT is_one_time FROM group_classes WHERE id = ?", Boolean.class, newClassId)).isFalse();
+        }
+
+        @Test
+        @DisplayName("Should delete the old class when all of its slots are moved")
+        void shouldDeleteOldClass_whenAllSlotsAreMoved() {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07", "2026-12-14");
+
+            Map<String, Object> request = updateRequest();
+            request.put("dateFrom", "2026-12-07");
+
+            // when and then
+            authenticatedClient.put()
+                    .uri(CLASSES_URI + "/" + classId)
+                    .bodyValue(request)
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.slots.length()").isEqualTo(2);
+
+            assertThat(count("group_classes")).isEqualTo(1);
+            assertThat(count("class_slots")).isEqualTo(2);
+            assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM group_classes WHERE id = ?",
+                    Long.class, classId)).isZero();
+        }
+
+        @Test
+        @DisplayName("Should return 404 when no slots are on or after dateFrom")
+        void shouldReturnNotFound_whenNoSlotsOnOrAfterDateFrom() {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07");
+
+            Map<String, Object> request = updateRequest();
+            request.put("dateFrom", "2027-01-01");
+
+            // when and then
+            authenticatedClient.put()
+                    .uri(CLASSES_URI + "/" + classId)
+                    .bodyValue(request)
+                    .exchange()
+                    .expectStatus().isNotFound()
+                    .expectBody()
+                    .jsonPath("$.message").isEqualTo(
+                            ExceptionErrorConstants.NO_SLOTS_FROM_DATE.formatted(classId, LocalDate.of(2027, 1, 1)));
+
+            assertThat(count("group_classes")).isEqualTo(1);
+            assertThat(slotDatesOf(classId)).containsExactly(LocalDate.of(2026, 12, 7));
+        }
+
+        @Test
+        @DisplayName("Should update only the slot when the class data is unchanged")
+        void shouldUpdateSlotInPlace_whenClassDataIsUnchanged() {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07", "2026-12-14");
+            UUID slotId = slotIdOf(classId, "2026-12-07");
+
+            Map<String, Object> request = sameDataRequest();
+            request.put("slot", slotRequest(slotId, "2026-12-09", "teams-new"));
+
+            // when and then
+            authenticatedClient.put()
+                    .uri(CLASSES_URI + "/" + classId)
+                    .bodyValue(request)
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.id").isEqualTo(classId.toString())
+                    .jsonPath("$.oneTime").isEqualTo(false)
+                    .jsonPath("$.slots.length()").isEqualTo(2)
+                    .jsonPath("$.slots[0].id").isEqualTo(slotId.toString())
+                    .jsonPath("$.slots[0].date").isEqualTo("2026-12-09")
+                    .jsonPath("$.slots[0].msTeamsCode").isEqualTo("teams-new")
+                    .jsonPath("$.slots[1].date").isEqualTo("2026-12-14");
+
+            assertThat(count("group_classes")).isEqualTo(1);
+            assertThat(slotDatesOf(classId)).containsExactly(LocalDate.of(2026, 12, 9), LocalDate.of(2026, 12, 14));
+        }
+
+        @Test
+        @DisplayName("Should create a one-time class with the slot when the class data differs")
+        void shouldCreateOneTimeClass_whenClassDataDiffers() {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07", "2026-12-14");
+            UUID slotId = slotIdOf(classId, "2026-12-07");
+
+            Map<String, Object> request = updateRequest();
+            request.put("slot", slotRequest(slotId, "2026-12-09", "teams-new"));
+
+            // when and then
+            authenticatedClient.put()
+                    .uri(CLASSES_URI + "/" + classId)
+                    .bodyValue(request)
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.id").value(id -> assertThat(id).isNotEqualTo(classId.toString()))
+                    .jsonPath("$.oneTime").isEqualTo(true)
+                    .jsonPath("$.subjectCode").isEqualTo("ENG")
+                    .jsonPath("$.slots.length()").isEqualTo(1)
+                    .jsonPath("$.slots[0].date").isEqualTo("2026-12-09")
+                    .jsonPath("$.slots[0].msTeamsCode").isEqualTo("teams-new");
+
+            UUID newClassId = otherClassIdThan(classId);
+            assertThat(count("group_classes")).isEqualTo(2);
+            assertThat(count("class_slots")).isEqualTo(2);
+            assertThat(slotDatesOf(classId)).containsExactly(LocalDate.of(2026, 12, 14));
+            assertThat(slotDatesOf(newClassId)).containsExactly(LocalDate.of(2026, 12, 9));
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT is_one_time FROM group_classes WHERE id = ?", Boolean.class, newClassId)).isTrue();
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT subject_id FROM group_classes WHERE id = ?", UUID.class, classId))
+                    .isEqualTo(subjectId);
+        }
+
+        @Test
+        @DisplayName("Should delete the old class when its only slot moves to a new one-time class")
+        void shouldDeleteOldClass_whenItsOnlySlotMoves() {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07");
+            UUID slotId = slotIdOf(classId, "2026-12-07");
+
+            Map<String, Object> request = updateRequest();
+            request.put("slot", slotRequest(slotId, "2026-12-07", null));
+
+            // when and then
+            authenticatedClient.put()
+                    .uri(CLASSES_URI + "/" + classId)
+                    .bodyValue(request)
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.oneTime").isEqualTo(true);
+
+            assertThat(count("group_classes")).isEqualTo(1);
+            assertThat(count("class_slots")).isEqualTo(1);
+            assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM group_classes WHERE id = ?",
+                    Long.class, classId)).isZero();
+        }
+
+        @Test
+        @DisplayName("Should edit an already one-time class in place when slot and data are provided")
+        void shouldEditOneTimeClassInPlace() {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = oneTimeClass("2026-12-07");
+            UUID slotId = slotIdOf(classId, "2026-12-07");
+
+            Map<String, Object> request = updateRequest();
+            request.put("slot", slotRequest(slotId, "2026-12-08", "teams-new"));
+
+            // when and then
+            authenticatedClient.put()
+                    .uri(CLASSES_URI + "/" + classId)
+                    .bodyValue(request)
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.id").isEqualTo(classId.toString())
+                    .jsonPath("$.oneTime").isEqualTo(true)
+                    .jsonPath("$.subjectCode").isEqualTo("ENG")
+                    .jsonPath("$.slots[0].date").isEqualTo("2026-12-08");
+
+            assertThat(count("group_classes")).isEqualTo(1);
+            assertThat(count("class_slots")).isEqualTo(1);
+            assertThat(slotDatesOf(classId)).containsExactly(LocalDate.of(2026, 12, 8));
+        }
+
+        @Test
+        @DisplayName("Should return 404 when the slot id does not belong to the class")
+        void shouldReturnNotFound_whenSlotIdIsUnknown() {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07");
+            UUID unknownSlotId = UUID.randomUUID();
+
+            Map<String, Object> request = sameDataRequest();
+            request.put("slot", slotRequest(unknownSlotId, "2026-12-09", null));
+
+            // when and then
+            authenticatedClient.put()
+                    .uri(CLASSES_URI + "/" + classId)
+                    .bodyValue(request)
+                    .exchange()
+                    .expectStatus().isNotFound()
+                    .expectBody()
+                    .jsonPath("$.message").isEqualTo(
+                            ExceptionErrorConstants.CLASS_SLOT_ID_NOT_FOUND.formatted(classId, unknownSlotId));
+        }
+
+        @Test
+        @DisplayName("Should return 409 when the slot is moved to a date that is already taken")
+        void shouldReturnConflict_whenSlotIsMovedToTakenDate() {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07", "2026-12-14");
+            UUID slotId = slotIdOf(classId, "2026-12-07");
+
+            Map<String, Object> request = sameDataRequest();
+            request.put("slot", slotRequest(slotId, "2026-12-14", null));
+
+            // when and then
+            authenticatedClient.put()
+                    .uri(CLASSES_URI + "/" + classId)
+                    .bodyValue(request)
+                    .exchange()
+                    .expectStatus().isEqualTo(409)
+                    .expectBody()
+                    .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.CLASS_SLOT_ALREADY_EXISTS
+                            .formatted(classId, LocalDate.of(2026, 12, 14)));
+
+            assertThat(slotDatesOf(classId)).containsExactly(LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"2026-12-9", "09.12.2026", "2026-02-31", ""})
+        @DisplayName("Should return 400 when the slot date is not a valid yyyy-MM-dd date")
+        void shouldReturnBadRequest_whenSlotDateIsInvalid(String invalidDate) {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07");
+            UUID slotId = slotIdOf(classId, "2026-12-07");
+
+            Map<String, Object> request = sameDataRequest();
+            request.put("slot", slotRequest(slotId, invalidDate, null));
+
+            // when and then
+            authenticatedClient.put()
+                    .uri(CLASSES_URI + "/" + classId)
+                    .bodyValue(request)
+                    .exchange()
+                    .expectStatus().isBadRequest();
+
+            assertThat(slotDatesOf(classId)).containsExactly(LocalDate.of(2026, 12, 7));
+        }
+
+        @Test
+        @DisplayName("Should return 400 when the slot has no id")
+        void shouldReturnBadRequest_whenSlotHasNoId() {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07");
+
+            Map<String, Object> slot = new HashMap<>();
+            slot.put("date", "2026-12-09");
+            Map<String, Object> request = sameDataRequest();
+            request.put("slot", slot);
+
+            // when and then
+            authenticatedClient.put()
+                    .uri(CLASSES_URI + "/" + classId)
+                    .bodyValue(request)
+                    .exchange()
+                    .expectStatus().isBadRequest()
+                    .expectBody()
+                    .jsonPath("$.validationErrors['slot.id']").exists();
+        }
     }
 
     // ---------------------------------------------------------------- DELETE /{id}
@@ -464,11 +811,18 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
                     .exchange()
                     .expectStatus().isCreated()
                     .expectBody()
+                    .jsonPath("$.id").isEqualTo(classId.toString())
+                    .jsonPath("$.oneTime").isEqualTo(false)
+                    .jsonPath("$.classDate").doesNotExist()
                     .jsonPath("$.slots.length()").isEqualTo(3)
                     .jsonPath("$.slots[0].date").isEqualTo("2026-12-07")
                     .jsonPath("$.slots[1].date").isEqualTo("2026-12-14")
+                    .jsonPath("$.slots[1].id").isNotEmpty()
                     .jsonPath("$.slots[1].msTeamsCode").isEqualTo("teams-new")
-                    .jsonPath("$.slots[2].date").isEqualTo("2026-12-21");
+                    .jsonPath("$.slots[2].date").isEqualTo("2026-12-21")
+                    .jsonPath("$.slots[0].id").isNotEmpty()
+                    .jsonPath("$.slots[1].id").isNotEmpty()
+                    .jsonPath("$.slots[2].id").isNotEmpty();
 
             assertThat(count("class_slots")).isEqualTo(3);
         }
@@ -488,7 +842,10 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
                     .exchange()
                     .expectStatus().isCreated()
                     .expectBody()
-                    .jsonPath("$.slots.length()").isEqualTo(1);
+                    .jsonPath("$.id").isEqualTo(classId.toString())
+                    .jsonPath("$.oneTime").isEqualTo(true)
+                    .jsonPath("$.slots.length()").isEqualTo(1)
+                    .jsonPath("$.slots[0].id").isNotEmpty();
         }
 
         @Test
@@ -577,75 +934,73 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
         }
     }
 
-    // ---------------------------------------------------------------- PUT /{id}/slots/{date}
+    // ---------------------------------------------------------------- DELETE /slots/{id}
 
     @Nested
-    class UpdateClassSlot {
+    class DeleteClassSlot {
 
         @Test
-        @DisplayName("Should move the slot to a new date and set the teams code")
-        void shouldMoveSlotAndSetTeamsCode() {
+        @DisplayName("Should delete only the slot with the given id and return the class with the remaining ones")
+        void shouldDeleteSingleSlot() {
             // given
             loginAs(Role.EMPLOYEE);
-            UUID classId = recurringClass("2026-12-07", "2026-12-14");
+            UUID classId = recurringClass("2026-12-07", "2026-12-14", "2026-12-21");
+            UUID slotId = slotIdOf(classId, "2026-12-14");
 
             // when and then
-            authenticatedClient.put()
-                    .uri(CLASSES_URI + "/" + classId + "/slots/2026-12-07")
-                    .bodyValue(slot("2026-12-09", "teams-2"))
+            authenticatedClient.delete()
+                    .uri(CLASSES_URI + "/slots/" + slotId)
                     .exchange()
                     .expectStatus().isOk()
                     .expectBody()
+                    .jsonPath("$.id").isEqualTo(classId.toString())
+                    .jsonPath("$.classDate").doesNotExist()
+                    .jsonPath("$.msTeamsCode").doesNotExist()
                     .jsonPath("$.slots.length()").isEqualTo(2)
-                    .jsonPath("$.slots[0].date").isEqualTo("2026-12-09")
-                    .jsonPath("$.slots[0].msTeamsCode").isEqualTo("teams-2")
-                    .jsonPath("$.slots[1].date").isEqualTo("2026-12-14");
+                    .jsonPath("$.slots[0].id").isNotEmpty()
+                    .jsonPath("$.slots[0].date").isEqualTo("2026-12-07")
+                    .jsonPath("$.slots[1].date").isEqualTo("2026-12-21");
 
-            assertThat(jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM class_slots WHERE class_date = DATE '2026-12-07'", Long.class)).isZero();
+            assertThat(count("class_slots")).isEqualTo(2);
+            assertThat(count("group_classes")).isEqualTo(1);
+            assertThat(slotDatesOf(classId)).containsExactly(LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 21));
         }
 
         @Test
-        @DisplayName("Should change only the teams code when the date stays the same")
-        void shouldChangeOnlyTeamsCode() {
+        @DisplayName("Should delete the class and return 204 when its last slot is deleted")
+        void shouldDeleteClassWhenLastSlotIsDeleted() {
             // given
             loginAs(Role.EMPLOYEE);
             UUID classId = recurringClass("2026-12-07");
+            UUID slotId = slotIdOf(classId, "2026-12-07");
 
             // when and then
-            authenticatedClient.put()
-                    .uri(CLASSES_URI + "/" + classId + "/slots/2026-12-07")
-                    .bodyValue(slot("2026-12-07", "teams-only"))
+            authenticatedClient.delete()
+                    .uri(CLASSES_URI + "/slots/" + slotId)
                     .exchange()
-                    .expectStatus().isOk()
-                    .expectBody()
-                    .jsonPath("$.slots[0].date").isEqualTo("2026-12-07")
-                    .jsonPath("$.slots[0].msTeamsCode").isEqualTo("teams-only");
+                    .expectStatus().isNoContent()
+                    .expectBody().isEmpty();
 
-            assertThat(jdbcTemplate.queryForObject(
-                    "SELECT ms_teams_code FROM class_slots", String.class)).isEqualTo("teams-only");
+            assertThat(count("class_slots")).isZero();
+            assertThat(count("group_classes")).isZero();
         }
 
         @Test
-        @DisplayName("Should return 409 when moving the slot onto a date that already has one")
-        void shouldReturnConflict_whenTargetDateIsTaken() {
+        @DisplayName("Should delete a one-time class together with its only slot")
+        void shouldDeleteOneTimeClassWithItsSlot() {
             // given
             loginAs(Role.EMPLOYEE);
-            UUID classId = recurringClass("2026-12-07", "2026-12-14");
+            UUID classId = oneTimeClass("2026-12-07");
+            UUID slotId = slotIdOf(classId, "2026-12-07");
 
             // when and then
-            authenticatedClient.put()
-                    .uri(CLASSES_URI + "/" + classId + "/slots/2026-12-07")
-                    .bodyValue(slot("2026-12-14", null))
+            authenticatedClient.delete()
+                    .uri(CLASSES_URI + "/slots/" + slotId)
                     .exchange()
-                    .expectStatus().isEqualTo(409)
-                    .expectBody()
-                    .jsonPath("$.message")
-                    .isEqualTo(ExceptionErrorConstants.CLASS_SLOT_ALREADY_EXISTS.formatted(classId, "2026-12-14"));
+                    .expectStatus().isNoContent();
 
-            assertThat(jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM class_slots WHERE class_date = DATE '2026-12-07'", Long.class))
-                    .isEqualTo(1L);
+            assertThat(count("class_slots")).isZero();
+            assertThat(count("group_classes")).isZero();
         }
 
         @Test
@@ -653,17 +1008,147 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
         void shouldReturnNotFound_whenSlotDoesNotExist() {
             // given
             loginAs(Role.EMPLOYEE);
-            UUID classId = recurringClass("2026-12-07");
+            recurringClass("2026-12-07");
+            UUID unknownSlotId = UUID.randomUUID();
 
             // when and then
-            authenticatedClient.put()
-                    .uri(CLASSES_URI + "/" + classId + "/slots/2027-01-01")
-                    .bodyValue(slot("2027-01-02", null))
+            authenticatedClient.delete()
+                    .uri(CLASSES_URI + "/slots/" + unknownSlotId)
                     .exchange()
                     .expectStatus().isNotFound()
                     .expectBody()
-                    .jsonPath("$.message")
-                    .isEqualTo(ExceptionErrorConstants.CLASS_SLOT_NOT_FOUND.formatted(classId, "2027-01-01"));
+                    .jsonPath("$.message").isEqualTo(ExceptionErrorConstants.SLOT_NOT_FOUND.formatted(unknownSlotId));
+
+            assertThat(count("class_slots")).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("Should return 400 when the id is not a valid UUID")
+        void shouldReturnBadRequest_whenIdIsMalformed() {
+            // given
+            loginAs(Role.EMPLOYEE);
+
+            // when and then
+            authenticatedClient.delete()
+                    .uri(CLASSES_URI + "/slots/not-a-uuid")
+                    .exchange()
+                    .expectStatus().isBadRequest();
+        }
+
+        @Test
+        @DisplayName("Should return 403 for a student")
+        void shouldReturnForbidden_forStudent() {
+            // given
+            UUID classId = recurringClass("2026-12-07");
+            UUID slotId = slotIdOf(classId, "2026-12-07");
+
+            // when and then
+            authenticatedClient.delete()
+                    .uri(CLASSES_URI + "/slots/" + slotId)
+                    .exchange()
+                    .expectStatus().isForbidden();
+
+            assertThat(count("class_slots")).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("Should reject an unauthenticated request")
+        void shouldReturnForbidden_whenUnauthenticated() {
+            // given
+            UUID classId = recurringClass("2026-12-07");
+            UUID slotId = slotIdOf(classId, "2026-12-07");
+
+            // when and then
+            anonymousClient.delete()
+                    .uri(CLASSES_URI + "/slots/" + slotId)
+                    .exchange()
+                    .expectStatus().isForbidden();
+
+            assertThat(count("class_slots")).isEqualTo(1);
+        }
+    }
+
+    // ---------------------------------------------------------------- DELETE /{id}/slots?from=
+
+    @Nested
+    class DeleteClassSlotsFromDate {
+
+        @Test
+        @DisplayName("Should delete the slots on or after the date and return the class with the earlier ones")
+        void shouldDeleteSlotsFromDate() {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07", "2026-12-14", "2026-12-21");
+
+            // when and then
+            authenticatedClient.delete()
+                    .uri(CLASSES_URI + "/" + classId + "/slots?from=2026-12-14")
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.id").isEqualTo(classId.toString())
+                    .jsonPath("$.slots.length()").isEqualTo(1)
+                    .jsonPath("$.slots[0].id").isNotEmpty()
+                    .jsonPath("$.slots[0].date").isEqualTo("2026-12-07");
+
+            assertThat(count("group_classes")).isEqualTo(1);
+            assertThat(count("class_slots")).isEqualTo(1);
+            assertThat(slotDatesOf(classId)).containsExactly(LocalDate.of(2026, 12, 7));
+        }
+
+        @Test
+        @DisplayName("Should delete the class and return 204 when all of its slots are on or after the date")
+        void shouldDeleteClassWhenAllSlotsAreRemoved() {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07", "2026-12-14");
+
+            // when and then
+            authenticatedClient.delete()
+                    .uri(CLASSES_URI + "/" + classId + "/slots?from=2026-12-01")
+                    .exchange()
+                    .expectStatus().isNoContent()
+                    .expectBody().isEmpty();
+
+            assertThat(count("group_classes")).isZero();
+            assertThat(count("class_slots")).isZero();
+        }
+
+        @Test
+        @DisplayName("Should not touch the slots of other classes")
+        void shouldNotTouchOtherClasses() {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07", "2026-12-14");
+            UUID otherClassId = recurringClass("2026-12-14", "2026-12-21");
+
+            // when and then
+            authenticatedClient.delete()
+                    .uri(CLASSES_URI + "/" + classId + "/slots?from=2026-12-14")
+                    .exchange()
+                    .expectStatus().isOk();
+
+            assertThat(slotDatesOf(classId)).containsExactly(LocalDate.of(2026, 12, 7));
+            assertThat(slotDatesOf(otherClassId)).containsExactly(LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 21));
+        }
+
+        @Test
+        @DisplayName("Should return 404 when no slot is on or after the date")
+        void shouldReturnNotFound_whenNoSlotsOnOrAfterDate() {
+            // given
+            loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07");
+
+            // when and then
+            authenticatedClient.delete()
+                    .uri(CLASSES_URI + "/" + classId + "/slots?from=2027-01-01")
+                    .exchange()
+                    .expectStatus().isNotFound()
+                    .expectBody()
+                    .jsonPath("$.message").isEqualTo(
+                            ExceptionErrorConstants.NO_SLOTS_FROM_DATE.formatted(classId, LocalDate.of(2027, 1, 1)));
+
+            assertThat(count("class_slots")).isEqualTo(1);
         }
 
         @Test
@@ -674,9 +1159,8 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
             UUID unknownClassId = UUID.randomUUID();
 
             // when and then
-            authenticatedClient.put()
-                    .uri(CLASSES_URI + "/" + unknownClassId + "/slots/2026-12-07")
-                    .bodyValue(slot("2026-12-08", null))
+            authenticatedClient.delete()
+                    .uri(CLASSES_URI + "/" + unknownClassId + "/slots?from=2026-12-07")
                     .exchange()
                     .expectStatus().isNotFound()
                     .expectBody()
@@ -685,111 +1169,35 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
         }
 
         @Test
-        @DisplayName("Should return 400 when the date in the path is malformed")
-        void shouldReturnBadRequest_whenPathDateIsMalformed() {
+        @DisplayName("Should return 400 when the from parameter is missing")
+        void shouldReturnBadRequest_whenFromIsMissing() {
             // given
             loginAs(Role.EMPLOYEE);
             UUID classId = recurringClass("2026-12-07");
 
             // when and then
-            authenticatedClient.put()
-                    .uri(CLASSES_URI + "/" + classId + "/slots/not-a-date")
-                    .bodyValue(slot("2026-12-08", null))
+            authenticatedClient.delete()
+                    .uri(CLASSES_URI + "/" + classId + "/slots")
                     .exchange()
                     .expectStatus().isBadRequest();
-        }
-
-        @Test
-        @DisplayName("Should return 403 for a student")
-        void shouldReturnForbidden_forStudent() {
-            // given
-            UUID classId = recurringClass("2026-12-07");
-
-            // when and then
-            authenticatedClient.put()
-                    .uri(CLASSES_URI + "/" + classId + "/slots/2026-12-07")
-                    .bodyValue(slot("2026-12-08", null))
-                    .exchange()
-                    .expectStatus().isForbidden();
-        }
-    }
-
-    // ---------------------------------------------------------------- DELETE /{id}/slots/{date}
-
-    @Nested
-    class DeleteClassSlot {
-
-        @Test
-        @DisplayName("Should delete only the slot on the given date and return the remaining ones")
-        void shouldDeleteSingleSlot() {
-            // given
-            loginAs(Role.EMPLOYEE);
-            UUID classId = recurringClass("2026-12-07", "2026-12-14", "2026-12-21");
-
-            // when and then
-            authenticatedClient.delete()
-                    .uri(CLASSES_URI + "/" + classId + "/slots/2026-12-14")
-                    .exchange()
-                    .expectStatus().isOk()
-                    .expectBody()
-                    .jsonPath("$.slots.length()").isEqualTo(2)
-                    .jsonPath("$.slots[0].date").isEqualTo("2026-12-07")
-                    .jsonPath("$.slots[1].date").isEqualTo("2026-12-21");
-
-            assertThat(count("class_slots")).isEqualTo(2);
-            assertThat(count("group_classes")).isEqualTo(1);
-        }
-
-        @Test
-        @DisplayName("Should keep the class when its last slot is deleted")
-        void shouldKeepClassWhenLastSlotIsDeleted() {
-            // given
-            loginAs(Role.EMPLOYEE);
-            UUID classId = recurringClass("2026-12-07");
-
-            // when and then
-            authenticatedClient.delete()
-                    .uri(CLASSES_URI + "/" + classId + "/slots/2026-12-07")
-                    .exchange()
-                    .expectStatus().isOk()
-                    .expectBody()
-                    .jsonPath("$.slots.length()").isEqualTo(0)
-                    .jsonPath("$.classDate").doesNotExist();
-
-            assertThat(count("class_slots")).isZero();
-            assertThat(count("group_classes")).isEqualTo(1);
-        }
-
-        @Test
-        @DisplayName("Should return 404 when the slot does not exist")
-        void shouldReturnNotFound_whenSlotDoesNotExist() {
-            // given
-            loginAs(Role.EMPLOYEE);
-            UUID classId = recurringClass("2026-12-07");
-
-            // when and then
-            authenticatedClient.delete()
-                    .uri(CLASSES_URI + "/" + classId + "/slots/2027-01-01")
-                    .exchange()
-                    .expectStatus().isNotFound()
-                    .expectBody()
-                    .jsonPath("$.message")
-                    .isEqualTo(ExceptionErrorConstants.CLASS_SLOT_NOT_FOUND.formatted(classId, "2027-01-01"));
 
             assertThat(count("class_slots")).isEqualTo(1);
         }
 
         @Test
-        @DisplayName("Should return 404 when the class does not exist")
-        void shouldReturnNotFound_whenClassDoesNotExist() {
+        @DisplayName("Should return 400 when the from parameter is not a valid date")
+        void shouldReturnBadRequest_whenFromIsMalformed() {
             // given
             loginAs(Role.EMPLOYEE);
+            UUID classId = recurringClass("2026-12-07");
 
             // when and then
             authenticatedClient.delete()
-                    .uri(CLASSES_URI + "/" + UUID.randomUUID() + "/slots/2026-12-07")
+                    .uri(CLASSES_URI + "/" + classId + "/slots?from=not-a-date")
                     .exchange()
-                    .expectStatus().isNotFound();
+                    .expectStatus().isBadRequest();
+
+            assertThat(count("class_slots")).isEqualTo(1);
         }
 
         @Test
@@ -800,7 +1208,22 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
 
             // when and then
             authenticatedClient.delete()
-                    .uri(CLASSES_URI + "/" + classId + "/slots/2026-12-07")
+                    .uri(CLASSES_URI + "/" + classId + "/slots?from=2026-12-07")
+                    .exchange()
+                    .expectStatus().isForbidden();
+
+            assertThat(count("class_slots")).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("Should reject an unauthenticated request")
+        void shouldReturnForbidden_whenUnauthenticated() {
+            // given
+            UUID classId = recurringClass("2026-12-07");
+
+            // when and then
+            anonymousClient.delete()
+                    .uri(CLASSES_URI + "/" + classId + "/slots?from=2026-12-07")
                     .exchange()
                     .expectStatus().isForbidden();
 
@@ -856,6 +1279,42 @@ class GroupClassManagementIntegrationTest extends GroupClassIntegrationTest {
             insertSlot(classId, LocalDate.parse(date), null);
         }
         return classId;
+    }
+
+    private Map<String, Object> sameDataRequest() {
+        Map<String, Object> request = new HashMap<>();
+        request.put("subjectId", subjectId.toString());
+        request.put("roomId", roomId.toString());
+        request.put("groupIds", List.of(groupId.toString()));
+        request.put("lecturerIds", List.of(lecturerId.toString()));
+        request.put("startTime", "08:15");
+        request.put("endTime", "09:45");
+        return request;
+    }
+
+    private Map<String, Object> slotRequest(UUID id, String date, String msTeamsCode) {
+        Map<String, Object> slot = new HashMap<>();
+        slot.put("id", id.toString());
+        slot.put("date", date);
+        slot.put("msTeamsCode", msTeamsCode);
+        return slot;
+    }
+
+    private UUID slotIdOf(UUID classId, String date) {
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM class_slots WHERE group_class_id = ? AND class_date = ?",
+                UUID.class, classId, LocalDate.parse(date));
+    }
+
+    private List<LocalDate> slotDatesOf(UUID classId) {
+        return jdbcTemplate.queryForList(
+                "SELECT class_date FROM class_slots WHERE group_class_id = ? ORDER BY class_date",
+                LocalDate.class, classId);
+    }
+
+    private UUID otherClassIdThan(UUID classId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM group_classes WHERE id <> ?", UUID.class, classId);
     }
 
     private UUID currentUserIdOf(String email) {
