@@ -5,10 +5,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
-import com.gakkomobile.auth.dto.UserCreatedEvent;
+import com.gakkomobile.security.auth.dto.UserCreatedEvent;
 import com.gakkomobile.security.jwt.JwtService;
-import com.gakkomobile.user.Role;
-import com.gakkomobile.user.UserEntity;
+import com.gakkomobile.security.user.Role;
+import com.gakkomobile.security.user.UserEntity;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,7 +29,12 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "spring.kafka.listener.auto-startup=false"
+        }
+)
 @AutoConfigureWebTestClient
 public abstract class BaseIntegrationTest {
 
@@ -57,7 +62,8 @@ public abstract class BaseIntegrationTest {
     protected static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("gakko_test_db")
             .withUsername("test_user")
-            .withPassword("test_password");
+            .withPassword("test_password")
+            .withReuse(true);
 
     static {
         postgres.start();

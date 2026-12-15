@@ -1,7 +1,7 @@
 package com.gakkomobile.security.config;
 
-import com.gakkomobile.exception.ExceptionErrorConstants;
-import com.gakkomobile.user.UserRepository;
+import com.gakkomobile.common.exception.ExceptionErrorConstants;
+import com.gakkomobile.security.user.UserRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;

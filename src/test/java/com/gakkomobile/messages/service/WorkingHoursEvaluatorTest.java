@@ -2,7 +2,7 @@ package com.gakkomobile.messages.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.gakkomobile.user.Role;
+import com.gakkomobile.security.user.Role;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;

@@ -2,7 +2,7 @@ package com.gakkomobile.notifications.push;
 
 import com.gakkomobile.notifications.push.dto.UserDeviceTokenRegisterRequestDTO;
 import com.gakkomobile.notifications.push.dto.UserDeviceTokenResponseDTO;
-import com.gakkomobile.user.UserEntity;
+import com.gakkomobile.security.user.UserEntity;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;

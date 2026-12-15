@@ -9,7 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import com.gakkomobile.exception.ResourceNotFoundException;
+import com.gakkomobile.common.exception.ResourceNotFoundException;
 import com.gakkomobile.notifications.dto.InAppNotificationReadInfoResponseDTO;
 import com.gakkomobile.notifications.dto.InAppNotificationResponseDTO;
 import com.gakkomobile.notifications.dto.NotificationDTO;

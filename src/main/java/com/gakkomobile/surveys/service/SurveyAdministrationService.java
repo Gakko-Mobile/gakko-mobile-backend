@@ -1,6 +1,6 @@
 package com.gakkomobile.surveys.service;
 
-import com.gakkomobile.exception.ResourceNotFoundException;
+import com.gakkomobile.common.exception.ResourceNotFoundException;
 import com.gakkomobile.surveys.domain.SurveyEntity;
 import com.gakkomobile.surveys.domain.SurveyStatus;
 import com.gakkomobile.surveys.dto.AdminSurveyDetailsDTO;
@@ -8,8 +8,8 @@ import com.gakkomobile.surveys.dto.CreateSurveyCommand;
 import com.gakkomobile.surveys.dto.UpdateSurveyCommand;
 import com.gakkomobile.surveys.exception.SurveyConflictException;
 import com.gakkomobile.surveys.exception.SurveyValidationException;
-import com.gakkomobile.user.UserEntity;
-import com.gakkomobile.user.UserRepository;
+import com.gakkomobile.security.user.UserEntity;
+import com.gakkomobile.security.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;

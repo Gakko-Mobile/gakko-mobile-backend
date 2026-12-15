@@ -1,6 +1,6 @@
 package com.gakkomobile.surveys.exception;
 
-import com.gakkomobile.exception.ResourceNotFoundException;
+import com.gakkomobile.common.exception.ResourceNotFoundException;
 
 import java.util.UUID;
 

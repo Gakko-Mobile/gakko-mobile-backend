@@ -6,7 +6,7 @@ import com.gakkomobile.surveys.dto.SurveyAnalyticsDTO;
 import com.gakkomobile.surveys.dto.UpdateSurveyCommand;
 import com.gakkomobile.surveys.service.SurveyAdministrationService;
 import com.gakkomobile.surveys.service.SurveyResultsService;
-import com.gakkomobile.user.UserEntity;
+import com.gakkomobile.security.user.UserEntity;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;

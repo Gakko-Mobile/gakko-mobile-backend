@@ -4,7 +4,7 @@ import static com.gakkomobile.utils.DatasetConstants.uuid;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
-import com.gakkomobile.exception.ResourceNotFoundException;
+import com.gakkomobile.common.exception.ResourceNotFoundException;
 import com.gakkomobile.notifications.NotificationCategory;
 import com.gakkomobile.notifications.NotificationMode;
 import com.gakkomobile.notifications.dto.NotificationDTO;

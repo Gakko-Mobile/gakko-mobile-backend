@@ -5,7 +5,7 @@ import com.gakkomobile.messages.dto.ChatThreadSummaryResponseDTO;
 import com.gakkomobile.messages.dto.CreateThreadRequestDTO;
 import com.gakkomobile.messages.dto.SendMessagePayloadDTO;
 import com.gakkomobile.messages.service.MessageService;
-import com.gakkomobile.user.UserEntity;
+import com.gakkomobile.security.user.UserEntity;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;

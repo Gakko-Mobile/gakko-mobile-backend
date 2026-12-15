@@ -4,7 +4,7 @@ import com.gakkomobile.surveys.domain.SurveyEntity;
 import com.gakkomobile.surveys.dto.AdminSurveyDetailsDTO;
 import com.gakkomobile.surveys.dto.SurveyQuestionDTO;
 import com.gakkomobile.surveys.dto.SurveyResponseDTO;
-import com.gakkomobile.user.UserEntity;
+import com.gakkomobile.security.user.UserEntity;
 import org.mapstruct.InjectionStrategy;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;

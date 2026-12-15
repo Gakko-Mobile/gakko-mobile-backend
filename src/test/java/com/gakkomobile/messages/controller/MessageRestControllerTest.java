@@ -11,7 +11,7 @@ import com.gakkomobile.messages.dto.ChatThreadSummaryResponseDTO;
 import com.gakkomobile.messages.dto.CreateThreadRequestDTO;
 import com.gakkomobile.messages.dto.SendMessagePayloadDTO;
 import com.gakkomobile.messages.service.MessageService;
-import com.gakkomobile.user.UserEntity;
+import com.gakkomobile.security.user.UserEntity;
 import com.gakkomobile.utils.DatasetConstants;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

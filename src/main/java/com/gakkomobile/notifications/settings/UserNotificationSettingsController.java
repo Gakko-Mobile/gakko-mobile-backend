@@ -2,7 +2,7 @@ package com.gakkomobile.notifications.settings;
 
 import com.gakkomobile.notifications.settings.dto.UpdateNotificationSettingsRequestDTO;
 import com.gakkomobile.notifications.settings.dto.UserNotificationSettingsResponseDTO;
-import com.gakkomobile.user.UserEntity;
+import com.gakkomobile.security.user.UserEntity;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

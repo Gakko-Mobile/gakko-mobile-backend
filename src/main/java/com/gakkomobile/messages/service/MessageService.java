@@ -1,18 +1,15 @@
 package com.gakkomobile.messages.service;
 
-import static com.gakkomobile.exception.ExceptionErrorConstants.CHAT_THREAD_NOT_FOUND;
-import static com.gakkomobile.exception.ExceptionErrorConstants.USER_NOT_FOUND;
-import com.gakkomobile.exception.ExceptionErrorConstants;
-import com.gakkomobile.exception.ResourceNotFoundException;
+import static com.gakkomobile.common.exception.ExceptionErrorConstants.CHAT_THREAD_NOT_FOUND;
+import com.gakkomobile.common.exception.ResourceNotFoundException;
 import com.gakkomobile.messages.domain.MessageStatus;
 import com.gakkomobile.messages.dto.ChatMessageResponseDTO;
 import com.gakkomobile.messages.dto.ChatThreadSummaryResponseDTO;
 import com.gakkomobile.messages.dto.CreateThreadRequestDTO;
 import com.gakkomobile.messages.dto.SendMessagePayloadDTO;
-import com.gakkomobile.user.Role;
-import com.gakkomobile.user.UserEntity;
-import com.gakkomobile.user.UserRepository;
-import com.gakkomobile.user.UserService;
+import com.gakkomobile.security.user.Role;
+import com.gakkomobile.security.user.UserEntity;
+import com.gakkomobile.security.user.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;

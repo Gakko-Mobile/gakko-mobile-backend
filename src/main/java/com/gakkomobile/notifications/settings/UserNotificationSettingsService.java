@@ -1,6 +1,6 @@
 package com.gakkomobile.notifications.settings;
 
-import com.gakkomobile.exception.ResourceNotFoundException;
+import com.gakkomobile.common.exception.ResourceNotFoundException;
 import com.gakkomobile.notifications.NotificationCategory;
 import com.gakkomobile.notifications.dto.NotificationDTO;
 import com.gakkomobile.notifications.NotificationMode;

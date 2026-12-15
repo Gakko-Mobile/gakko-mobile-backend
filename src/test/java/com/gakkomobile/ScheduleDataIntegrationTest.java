@@ -5,8 +5,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import com.gakkomobile.security.jwt.JwtService;
-import com.gakkomobile.user.Role;
-import com.gakkomobile.user.UserEntity;
+import com.gakkomobile.security.user.Role;
+import com.gakkomobile.security.user.UserEntity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.reactive.server.WebTestClient;
